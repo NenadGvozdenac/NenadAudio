@@ -1,0 +1,53 @@
+{
+  "name": "nenad-audio",
+  "productName": "NenadAudio",
+  "version": "1.0.0",
+  "description": "Pregled audio izlaza, ulaza, aplikacija i audio softvera na Windows-u",
+  "main": "main.js",
+  "author": "Nenad",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "prepare-assets": "node scripts/prepare.js",
+    "start": "npm run prepare-assets && electron .",
+    "dist": "npm run prepare-assets && electron-builder --win portable --x64"
+  },
+  "devDependencies": {
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0",
+    "lucide": "^1.84.0"
+  },
+  "build": {
+    "appId": "com.nenad.audio",
+    "productName": "NenadAudio",
+    "artifactName": "NenadAudio-${version}.exe",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "lib/**",
+      "renderer/**",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "native/AudioHelper.exe",
+        "to": "AudioHelper.exe"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png"
+    }
+  }
+}

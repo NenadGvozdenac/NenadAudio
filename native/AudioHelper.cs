@@ -1,0 +1,1030 @@
+// NenadAudio helper: reads Windows Core Audio state and streams it as JSON lines on stdout.
+// Written for the C# 5 compiler that ships with .NET Framework (csc.exe), so no newer syntax.
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.Globalization;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Security.Principal;
+using System.Text;
+using System.Threading;
+using Microsoft.Win32;
+
+namespace NenadAudio
+{
+    [StructLayout(LayoutKind.Sequential)]
+    struct PROPERTYKEY
+    {
+        public Guid fmtid;
+        public int pid;
+        public PROPERTYKEY(string g, int p) { fmtid = new Guid(g); pid = p; }
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct PROPVARIANT
+    {
+        public ushort vt;
+        public ushort r1;
+        public ushort r2;
+        public ushort r3;
+        public IntPtr p1;
+        public IntPtr p2;
+    }
+
+    [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")]
+    class MMDeviceEnumeratorCo { }
+
+    [ComImport, Guid("870af99c-171d-4f9e-af0d-e63df40c2bc9")]
+    class PolicyConfigCo { }
+
+    [ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IMMDeviceEnumerator
+    {
+        [PreserveSig] int EnumAudioEndpoints(int dataFlow, int stateMask, out IMMDeviceCollection devices);
+        [PreserveSig] int GetDefaultAudioEndpoint(int dataFlow, int role, out IMMDevice device);
+        [PreserveSig] int GetDevice([MarshalAs(UnmanagedType.LPWStr)] string id, out IMMDevice device);
+    }
+
+    [ComImport, Guid("0BD7A1BE-7A1A-44DB-8397-CC5392387B5E"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IMMDeviceCollection
+    {
+        [PreserveSig] int GetCount(out int count);
+        [PreserveSig] int Item(int index, out IMMDevice device);
+    }
+
+    [ComImport, Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IMMDevice
+    {
+        [PreserveSig] int Activate(ref Guid iid, int clsCtx, IntPtr activationParams, [MarshalAs(UnmanagedType.IUnknown)] out object iface);
+        [PreserveSig] int OpenPropertyStore(int access, out IPropertyStore store);
+        [PreserveSig] int GetId([MarshalAs(UnmanagedType.LPWStr)] out string id);
+        [PreserveSig] int GetState(out int state);
+    }
+
+    [ComImport, Guid("886d8eeb-8cf2-4446-8d02-cdba1dbdcf99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IPropertyStore
+    {
+        [PreserveSig] int GetCount(out int count);
+        [PreserveSig] int GetAt(int index, out PROPERTYKEY key);
+        [PreserveSig] int GetValue(ref PROPERTYKEY key, out PROPVARIANT value);
+    }
+
+    [ComImport, Guid("5CDF2C82-841E-4546-9722-0CF74078229A"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IAudioEndpointVolume
+    {
+        [PreserveSig] int RegisterControlChangeNotify(IntPtr notify);
+        [PreserveSig] int UnregisterControlChangeNotify(IntPtr notify);
+        [PreserveSig] int GetChannelCount(out int count);
+        [PreserveSig] int SetMasterVolumeLevel(float db, ref Guid ctx);
+        [PreserveSig] int SetMasterVolumeLevelScalar(float level, ref Guid ctx);
+        [PreserveSig] int GetMasterVolumeLevel(out float db);
+        [PreserveSig] int GetMasterVolumeLevelScalar(out float level);
+        [PreserveSig] int SetChannelVolumeLevel(int channel, float db, ref Guid ctx);
+        [PreserveSig] int SetChannelVolumeLevelScalar(int channel, float level, ref Guid ctx);
+        [PreserveSig] int GetChannelVolumeLevel(int channel, out float db);
+        [PreserveSig] int GetChannelVolumeLevelScalar(int channel, out float level);
+        [PreserveSig] int SetMute([MarshalAs(UnmanagedType.Bool)] bool mute, ref Guid ctx);
+        [PreserveSig] int GetMute([MarshalAs(UnmanagedType.Bool)] out bool mute);
+    }
+
+    [ComImport, Guid("C02216F6-8C67-4B5B-9D00-D008E73E0064"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IAudioMeterInformation
+    {
+        [PreserveSig] int GetPeakValue(out float peak);
+        [PreserveSig] int GetMeteringChannelCount(out int count);
+        [PreserveSig] int GetChannelsPeakValues(int count, [In, Out, MarshalAs(UnmanagedType.LPArray, SizeParamIndex = 0)] float[] peaks);
+    }
+
+    [ComImport, Guid("77AA99A0-1BD6-484F-8BC7-2C654C9A9B6F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IAudioSessionManager2
+    {
+        [PreserveSig] int GetAudioSessionControl(IntPtr sessionGuid, int flags, out IntPtr control);
+        [PreserveSig] int GetSimpleAudioVolume(IntPtr sessionGuid, int flags, out IntPtr volume);
+        [PreserveSig] int GetSessionEnumerator(out IAudioSessionEnumerator sessionEnum);
+    }
+
+    [ComImport, Guid("E2F5BB11-0570-40CA-ACDD-3AA01277DEE8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IAudioSessionEnumerator
+    {
+        [PreserveSig] int GetCount(out int count);
+        [PreserveSig] int GetSession(int index, [MarshalAs(UnmanagedType.IUnknown)] out object session);
+    }
+
+    [ComImport, Guid("bfb7ff88-7239-4fc9-8fa2-07c950be9c6d"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IAudioSessionControl2
+    {
+        [PreserveSig] int GetState(out int state);
+        [PreserveSig] int GetDisplayName([MarshalAs(UnmanagedType.LPWStr)] out string name);
+        [PreserveSig] int SetDisplayName([MarshalAs(UnmanagedType.LPWStr)] string name, ref Guid ctx);
+        [PreserveSig] int GetIconPath([MarshalAs(UnmanagedType.LPWStr)] out string path);
+        [PreserveSig] int SetIconPath([MarshalAs(UnmanagedType.LPWStr)] string path, ref Guid ctx);
+        [PreserveSig] int GetGroupingParam(out Guid param);
+        [PreserveSig] int SetGroupingParam(ref Guid param, ref Guid ctx);
+        [PreserveSig] int RegisterAudioSessionNotification(IntPtr notify);
+        [PreserveSig] int UnregisterAudioSessionNotification(IntPtr notify);
+        [PreserveSig] int GetSessionIdentifier([MarshalAs(UnmanagedType.LPWStr)] out string id);
+        [PreserveSig] int GetSessionInstanceIdentifier([MarshalAs(UnmanagedType.LPWStr)] out string id);
+        [PreserveSig] int GetProcessId(out int pid);
+        [PreserveSig] int IsSystemSoundsSession();
+    }
+
+    [ComImport, Guid("87CE5498-68D6-44E5-9215-6DA47EF883D8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface ISimpleAudioVolume
+    {
+        [PreserveSig] int SetMasterVolume(float level, ref Guid ctx);
+        [PreserveSig] int GetMasterVolume(out float level);
+        [PreserveSig] int SetMute([MarshalAs(UnmanagedType.Bool)] bool mute, ref Guid ctx);
+        [PreserveSig] int GetMute([MarshalAs(UnmanagedType.Bool)] out bool mute);
+    }
+
+    [ComImport, Guid("1CB9AD4C-DBFA-4c32-B178-C2F568A703B2"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IAudioClient
+    {
+        [PreserveSig] int Initialize(int shareMode, int streamFlags, long bufferDuration, long periodicity, IntPtr format, IntPtr sessionGuid);
+        [PreserveSig] int GetBufferSize(out int frames);
+        [PreserveSig] int GetStreamLatency(out long latency);
+        [PreserveSig] int GetCurrentPadding(out int padding);
+        [PreserveSig] int IsFormatSupported(int shareMode, IntPtr format, out IntPtr closest);
+        [PreserveSig] int GetMixFormat(out IntPtr format);
+        [PreserveSig] int GetDevicePeriod(out long defaultPeriod, out long minPeriod);
+        [PreserveSig] int Start();
+        [PreserveSig] int Stop();
+        [PreserveSig] int Reset();
+    }
+
+    // Undocumented but long-stable interface used by the Windows sound panel to change the default device.
+    [ComImport, Guid("f8679f50-850a-41cf-9c72-430f290290c8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IPolicyConfig
+    {
+        [PreserveSig] int GetMixFormat([MarshalAs(UnmanagedType.LPWStr)] string id, IntPtr format);
+        [PreserveSig] int GetDeviceFormat([MarshalAs(UnmanagedType.LPWStr)] string id, int def, IntPtr format);
+        [PreserveSig] int ResetDeviceFormat([MarshalAs(UnmanagedType.LPWStr)] string id);
+        [PreserveSig] int SetDeviceFormat([MarshalAs(UnmanagedType.LPWStr)] string id, IntPtr endpointFormat, IntPtr mixFormat);
+        [PreserveSig] int GetProcessingPeriod([MarshalAs(UnmanagedType.LPWStr)] string id, int def, IntPtr defaultPeriod, IntPtr minPeriod);
+        [PreserveSig] int SetProcessingPeriod([MarshalAs(UnmanagedType.LPWStr)] string id, IntPtr period);
+        [PreserveSig] int GetShareMode([MarshalAs(UnmanagedType.LPWStr)] string id, IntPtr mode);
+        [PreserveSig] int SetShareMode([MarshalAs(UnmanagedType.LPWStr)] string id, IntPtr mode);
+        [PreserveSig] int GetPropertyValue([MarshalAs(UnmanagedType.LPWStr)] string id, int fxStore, IntPtr key, IntPtr value);
+        [PreserveSig] int SetPropertyValue([MarshalAs(UnmanagedType.LPWStr)] string id, int fxStore, IntPtr key, IntPtr value);
+        [PreserveSig] int SetDefaultEndpoint([MarshalAs(UnmanagedType.LPWStr)] string id, int role);
+        [PreserveSig] int SetEndpointVisibility([MarshalAs(UnmanagedType.LPWStr)] string id, int visible);
+    }
+
+    class ApoInfo
+    {
+        public string Slot;
+        public bool Composite;
+        public string Clsid;
+        public string Name;
+        public string Dll;
+    }
+
+    class DevEntry
+    {
+        public int Key;
+        public string Id;
+        public string Guid;
+        public bool IsCapture;
+        public int State;
+        public IMMDevice Dev;
+        public IAudioMeterInformation Meter;
+        public IAudioEndpointVolume Vol;
+        public IAudioSessionManager2 SessMgr;
+        public IAudioClient CaptureClient;
+        public long CaptureRetryAt;
+        public bool Seen;
+        public long InfoAt = -1;
+        public string Name, Desc, Iface, Bus;
+        public int FormFactor = -1;
+        public int Channels, Rate, Bits;
+        public bool IsFloat;
+        public int SysFxDisabled = -1;
+        public List<ApoInfo> Apos = new List<ApoInfo>();
+    }
+
+    class SessEntry
+    {
+        public int Key;
+        public string InstanceId;
+        public int DevKey;
+        public IAudioSessionControl2 Ctl;
+        public IAudioMeterInformation Meter;
+        public ISimpleAudioVolume Vol;
+        public bool Seen;
+    }
+
+    class ProcInfo
+    {
+        public string Name, Path, Desc;
+    }
+
+    static class Program
+    {
+        const int CLSCTX_ALL = 23;
+        const int STATE_ACTIVE = 1, STATE_DISABLED = 2, STATE_UNPLUGGED = 8;
+
+        static readonly PROPERTYKEY PK_FriendlyName = new PROPERTYKEY("a45c254e-df1c-4efd-8020-67d146a850e0", 14);
+        static readonly PROPERTYKEY PK_DeviceDesc = new PROPERTYKEY("a45c254e-df1c-4efd-8020-67d146a850e0", 2);
+        static readonly PROPERTYKEY PK_EnumeratorName = new PROPERTYKEY("a45c254e-df1c-4efd-8020-67d146a850e0", 24);
+        static readonly PROPERTYKEY PK_IfaceName = new PROPERTYKEY("026e516e-b814-414b-83cd-856d6fef4822", 2);
+        static readonly PROPERTYKEY PK_FormFactor = new PROPERTYKEY("1da5d803-d492-4edd-8c23-e0c0ffee7f0e", 0);
+        static readonly PROPERTYKEY PK_DeviceFormat = new PROPERTYKEY("f19f064d-082c-4e27-bc73-6882a1bb8e4c", 0);
+
+        static Guid IID_Meter = new Guid("C02216F6-8C67-4B5B-9D00-D008E73E0064");
+        static Guid IID_EndpointVolume = new Guid("5CDF2C82-841E-4546-9722-0CF74078229A");
+        static Guid IID_SessionManager2 = new Guid("77AA99A0-1BD6-484F-8BC7-2C654C9A9B6F");
+        static Guid IID_AudioClient = new Guid("1CB9AD4C-DBFA-4c32-B178-C2F568A703B2");
+
+        const string MMDEV_KEY = @"SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\";
+        const string FX_GUID = "{d04e05a6-594b-4fb6-a80d-01af5eed7d1d}";
+
+        [DllImport("ole32.dll")] static extern int PropVariantClear(ref PROPVARIANT pv);
+        [DllImport("kernel32.dll", SetLastError = true)] static extern IntPtr OpenProcess(int access, bool inherit, int pid);
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool QueryFullProcessImageName(IntPtr h, int flags, StringBuilder sb, ref int size);
+        [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
+
+        static StreamWriter Out;
+        static readonly ConcurrentQueue<string> Cmds = new ConcurrentQueue<string>();
+        static IMMDeviceEnumerator Enumr;
+        static readonly Dictionary<string, DevEntry> Devs = new Dictionary<string, DevEntry>();
+        static readonly Dictionary<string, SessEntry> Sess = new Dictionary<string, SessEntry>();
+        static readonly Dictionary<string, int> KeyMap = new Dictionary<string, int>();
+        static int NextKey = 1;
+        static bool InputMonitor = true;
+        static readonly HashSet<string> IconsSent = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        static readonly Dictionary<int, ProcInfo> ProcCache = new Dictionary<int, ProcInfo>();
+        static readonly Dictionary<string, string[]> ClsidCache = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase);
+        static readonly Dictionary<string, string> Defaults = new Dictionary<string, string>();
+        static string[] ProcNames = new string[0];
+        static List<string> DgModules;
+        static bool DgAccess;
+        static readonly int MyPid = Process.GetCurrentProcess().Id;
+        static readonly Stopwatch Clock = Stopwatch.StartNew();
+        static bool IsAdmin;
+
+        [MTAThread]
+        static void Main(string[] args)
+        {
+            Out = new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false));
+            Out.AutoFlush = false;
+            try { IsAdmin = new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator); } catch { }
+            foreach (string a in args) if (a == "--no-input-monitor") InputMonitor = false;
+
+            Enumr = (IMMDeviceEnumerator)new MMDeviceEnumeratorCo();
+
+            Thread reader = new Thread(ReadStdin);
+            reader.IsBackground = true;
+            reader.Start();
+
+            long lastState = -100000, lastInv = -100000, lastProcs = -100000, lastDg = -100000, lastProcCacheClear = 0;
+            while (true)
+            {
+                bool dirty = false;
+                string cmd;
+                while (Cmds.TryDequeue(out cmd))
+                {
+                    try { if (HandleCommand(cmd)) dirty = true; }
+                    catch (Exception ex) { EmitError("cmd: " + ex.Message); }
+                }
+                long now = Clock.ElapsedMilliseconds;
+                if (now - lastProcs >= 3000) { RefreshProcNames(); lastProcs = now; }
+                if (now - lastProcCacheClear >= 60000) { ProcCache.Clear(); lastProcCacheClear = now; }
+                if (dirty || now - lastState >= 1000)
+                {
+                    try { Refresh(now); } catch (Exception ex) { EmitError("refresh: " + ex.Message); }
+                    if (now - lastDg >= 10000) { CheckAudiodg(); lastDg = now; }
+                    try { EmitState(); } catch (Exception ex) { EmitError("state: " + ex.Message); }
+                    lastState = now;
+                }
+                if (now - lastInv >= 20000)
+                {
+                    try { EmitInventory(); } catch (Exception ex) { EmitError("inv: " + ex.Message); }
+                    lastInv = now;
+                }
+                try { EmitMeters(); } catch (Exception ex) { EmitError("meters: " + ex.Message); }
+                Thread.Sleep(33);
+            }
+        }
+
+        static void ReadStdin()
+        {
+            var input = new StreamReader(Console.OpenStandardInput(), new UTF8Encoding(false));
+            while (true)
+            {
+                string line = input.ReadLine();
+                if (line == null) { Environment.Exit(0); }
+                line = line.Trim();
+                if (line.Length > 0) Cmds.Enqueue(line);
+            }
+        }
+
+        // ---------------------------------------------------------------- commands
+
+        static bool HandleCommand(string line)
+        {
+            string[] p = line.Split(new[] { ' ' }, 3);
+            string c = p[0];
+            Guid ctx = Guid.Empty;
+            if (c == "refresh") return true;
+            if (c == "inputmon" && p.Length > 1)
+            {
+                InputMonitor = p[1] == "1";
+                if (!InputMonitor) foreach (var d in Devs.Values) StopCapture(d);
+                return true;
+            }
+            if (c == "default" && p.Length > 2)
+            {
+                var pc = (IPolicyConfig)new PolicyConfigCo();
+                string id = p[2];
+                if (p[1] == "all" || p[1] == "console") { pc.SetDefaultEndpoint(id, 0); pc.SetDefaultEndpoint(id, 1); }
+                if (p[1] == "all" || p[1] == "comm") pc.SetDefaultEndpoint(id, 2);
+                return true;
+            }
+            if ((c == "vol" || c == "mute") && p.Length > 2)
+            {
+                DevEntry d = FindDev(ParseInt(p[1]));
+                if (d == null || d.Vol == null) return false;
+                if (c == "vol") d.Vol.SetMasterVolumeLevelScalar(Clamp01(ParseFloat(p[2])), ref ctx);
+                else d.Vol.SetMute(p[2] == "1", ref ctx);
+                return false;
+            }
+            if ((c == "svol" || c == "smute") && p.Length > 2)
+            {
+                SessEntry s = FindSess(ParseInt(p[1]));
+                if (s == null || s.Vol == null) return false;
+                if (c == "svol") s.Vol.SetMasterVolume(Clamp01(ParseFloat(p[2])), ref ctx);
+                else s.Vol.SetMute(p[2] == "1", ref ctx);
+                return false;
+            }
+            return false;
+        }
+
+        static DevEntry FindDev(int key) { foreach (var d in Devs.Values) if (d.Key == key) return d; return null; }
+        static SessEntry FindSess(int key) { foreach (var s in Sess.Values) if (s.Key == key) return s; return null; }
+        static int ParseInt(string s) { int v; int.TryParse(s, NumberStyles.Integer, CultureInfo.InvariantCulture, out v); return v; }
+        static float ParseFloat(string s) { float v; float.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out v); return v; }
+        static float Clamp01(float v) { return v < 0 ? 0 : (v > 1 ? 1 : v); }
+
+        static int KeyFor(string id)
+        {
+            int k;
+            if (!KeyMap.TryGetValue(id, out k)) { k = NextKey++; KeyMap[id] = k; }
+            return k;
+        }
+
+        // ---------------------------------------------------------------- refresh
+
+        static void Refresh(long now)
+        {
+            foreach (var d in Devs.Values) d.Seen = false;
+            EnumerateFlow(0, now);
+            EnumerateFlow(1, now);
+            var gone = new List<string>();
+            foreach (var kv in Devs) if (!kv.Value.Seen) gone.Add(kv.Key);
+            foreach (var id in gone) { StopCapture(Devs[id]); Devs.Remove(id); }
+
+            Defaults.Clear();
+            string[] flows = { "render", "capture" };
+            string[] roles = { "console", "multimedia", "comm" };
+            for (int f = 0; f < 2; f++)
+                for (int r = 0; r < 3; r++)
+                {
+                    IMMDevice dev;
+                    if (Enumr.GetDefaultAudioEndpoint(f, r, out dev) == 0 && dev != null)
+                    {
+                        string id;
+                        if (dev.GetId(out id) == 0) Defaults[flows[f] + "." + roles[r]] = id;
+                    }
+                }
+
+            RefreshSessions();
+        }
+
+        static void EnumerateFlow(int flow, long now)
+        {
+            IMMDeviceCollection col;
+            if (Enumr.EnumAudioEndpoints(flow, STATE_ACTIVE | STATE_DISABLED | STATE_UNPLUGGED, out col) != 0 || col == null) return;
+            int count;
+            col.GetCount(out count);
+            for (int i = 0; i < count; i++)
+            {
+                IMMDevice dev;
+                if (col.Item(i, out dev) != 0 || dev == null) continue;
+                string id;
+                if (dev.GetId(out id) != 0 || id == null) continue;
+                int state;
+                dev.GetState(out state);
+
+                DevEntry e;
+                if (!Devs.TryGetValue(id, out e))
+                {
+                    e = new DevEntry();
+                    e.Id = id;
+                    e.Key = KeyFor(id);
+                    e.IsCapture = flow == 1;
+                    int dot = id.LastIndexOf('.');
+                    e.Guid = dot >= 0 ? id.Substring(dot + 1).ToLowerInvariant() : id.ToLowerInvariant();
+                    Devs[id] = e;
+                }
+                e.Seen = true;
+                e.Dev = dev;
+                if (e.State != state)
+                {
+                    // state change: drop activated interfaces so they get rebuilt
+                    StopCapture(e);
+                    e.Meter = null; e.Vol = null; e.SessMgr = null;
+                    e.InfoAt = -1;
+                }
+                e.State = state;
+
+                if (e.InfoAt < 0 || now - e.InfoAt > 5000) { ReadInfo(e); e.InfoAt = now; }
+
+                if (state == STATE_ACTIVE)
+                {
+                    if (e.Meter == null) e.Meter = Activate(dev, IID_Meter) as IAudioMeterInformation;
+                    if (e.Vol == null) e.Vol = Activate(dev, IID_EndpointVolume) as IAudioEndpointVolume;
+                    if (e.SessMgr == null) e.SessMgr = Activate(dev, IID_SessionManager2) as IAudioSessionManager2;
+                    if (e.IsCapture && InputMonitor && e.CaptureClient == null && now >= e.CaptureRetryAt) StartCapture(e, now);
+                }
+            }
+        }
+
+        static object Activate(IMMDevice dev, Guid iid)
+        {
+            object o;
+            try { if (dev.Activate(ref iid, CLSCTX_ALL, IntPtr.Zero, out o) == 0) return o; }
+            catch { }
+            return null;
+        }
+
+        // Endpoint peak meters for inputs only report while some stream is open on the device,
+        // so open a shared-mode capture stream (same trick the Windows Sound panel uses).
+        static void StartCapture(DevEntry e, long now)
+        {
+            e.CaptureRetryAt = now + 10000;
+            var client = Activate(e.Dev, IID_AudioClient) as IAudioClient;
+            if (client == null) return;
+            IntPtr fmt;
+            if (client.GetMixFormat(out fmt) != 0 || fmt == IntPtr.Zero) return;
+            try
+            {
+                if (client.Initialize(0, 0, 2000000, 0, fmt, IntPtr.Zero) != 0) return;
+                if (client.Start() != 0) return;
+                e.CaptureClient = client;
+            }
+            finally { Marshal.FreeCoTaskMem(fmt); }
+        }
+
+        static void StopCapture(DevEntry e)
+        {
+            if (e.CaptureClient == null) return;
+            try { e.CaptureClient.Stop(); } catch { }
+            try { Marshal.ReleaseComObject(e.CaptureClient); } catch { }
+            e.CaptureClient = null;
+            e.CaptureRetryAt = 0;
+        }
+
+        static void ReadInfo(DevEntry e)
+        {
+            IPropertyStore ps;
+            if (e.Dev.OpenPropertyStore(0, out ps) == 0 && ps != null)
+            {
+                e.Name = GetString(ps, PK_FriendlyName);
+                e.Desc = GetString(ps, PK_DeviceDesc);
+                e.Iface = GetString(ps, PK_IfaceName);
+                e.Bus = GetString(ps, PK_EnumeratorName);
+                e.FormFactor = GetUInt(ps, PK_FormFactor);
+                byte[] wf = GetBlob(ps, PK_DeviceFormat);
+                if (wf != null && wf.Length >= 16)
+                {
+                    int tag = BitConverter.ToUInt16(wf, 0);
+                    e.Channels = BitConverter.ToUInt16(wf, 2);
+                    e.Rate = BitConverter.ToInt32(wf, 4);
+                    e.Bits = BitConverter.ToUInt16(wf, 14);
+                    e.IsFloat = tag == 3;
+                    if (tag == 0xFFFE && wf.Length >= 40)
+                    {
+                        int valid = BitConverter.ToUInt16(wf, 18);
+                        if (valid > 0) e.Bits = valid;
+                        e.IsFloat = BitConverter.ToUInt32(wf, 24) == 3;
+                    }
+                }
+            }
+            ReadApos(e);
+        }
+
+        static string GetString(IPropertyStore ps, PROPERTYKEY key)
+        {
+            PROPVARIANT pv;
+            if (ps.GetValue(ref key, out pv) != 0) return null;
+            string s = null;
+            if (pv.vt == 31 && pv.p1 != IntPtr.Zero) s = Marshal.PtrToStringUni(pv.p1);
+            PropVariantClear(ref pv);
+            return s;
+        }
+
+        static int GetUInt(IPropertyStore ps, PROPERTYKEY key)
+        {
+            PROPVARIANT pv;
+            if (ps.GetValue(ref key, out pv) != 0) return -1;
+            int v = -1;
+            if (pv.vt == 19 || pv.vt == 3) v = (int)(pv.p1.ToInt64() & 0xFFFFFFFF);
+            PropVariantClear(ref pv);
+            return v;
+        }
+
+        static byte[] GetBlob(IPropertyStore ps, PROPERTYKEY key)
+        {
+            PROPVARIANT pv;
+            if (ps.GetValue(ref key, out pv) != 0) return null;
+            byte[] data = null;
+            if (pv.vt == 65)
+            {
+                int cb = (int)(pv.p1.ToInt64() & 0xFFFFFFFF);
+                if (cb > 0 && cb < 4096 && pv.p2 != IntPtr.Zero)
+                {
+                    data = new byte[cb];
+                    Marshal.Copy(pv.p2, data, 0, cb);
+                }
+            }
+            PropVariantClear(ref pv);
+            return data;
+        }
+
+        static void ReadApos(DevEntry e)
+        {
+            e.Apos.Clear();
+            e.SysFxDisabled = -1;
+            string path = MMDEV_KEY + (e.IsCapture ? "Capture\\" : "Render\\") + e.Guid + "\\FxProperties";
+            using (var hk = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64))
+            using (var fx = hk.OpenSubKey(path))
+            {
+                if (fx == null) return;
+                object dis = fx.GetValue("{1da5d803-d492-4edd-8c23-e0c0ffee7f0e},5");
+                if (dis is int) e.SysFxDisabled = (int)dis;
+                int[] pids = { 1, 2, 5, 6, 7, 13, 14, 15 };
+                string[] slots = { "LFX", "GFX", "SFX", "MFX", "EFX", "SFX", "MFX", "EFX" };
+                for (int i = 0; i < pids.Length; i++)
+                {
+                    object v = fx.GetValue(FX_GUID + "," + pids[i]);
+                    var list = new List<string>();
+                    if (v is string) list.Add((string)v);
+                    else if (v is string[]) list.AddRange((string[])v);
+                    foreach (string raw in list)
+                    {
+                        string clsid = raw.Trim();
+                        if (clsid.Length == 0 || clsid.StartsWith("{00000000-0000-0000-0000-000000000000}")) continue;
+                        string[] info = ResolveClsid(clsid);
+                        var a = new ApoInfo();
+                        a.Slot = slots[i];
+                        a.Composite = pids[i] >= 13;
+                        a.Clsid = clsid;
+                        a.Name = info[0];
+                        a.Dll = info[1];
+                        e.Apos.Add(a);
+                    }
+                }
+            }
+        }
+
+        static string[] ResolveClsid(string clsid)
+        {
+            string[] r;
+            if (ClsidCache.TryGetValue(clsid, out r)) return r;
+            r = new string[2];
+            try
+            {
+                using (var hk = RegistryKey.OpenBaseKey(RegistryHive.ClassesRoot, RegistryView.Registry64))
+                using (var k = hk.OpenSubKey("CLSID\\" + clsid))
+                {
+                    if (k != null)
+                    {
+                        r[0] = k.GetValue("") as string;
+                        using (var ip = k.OpenSubKey("InprocServer32"))
+                            if (ip != null) r[1] = Environment.ExpandEnvironmentVariables((ip.GetValue("") as string) ?? "");
+                    }
+                }
+            }
+            catch { }
+            ClsidCache[clsid] = r;
+            return r;
+        }
+
+        static void RefreshSessions()
+        {
+            foreach (var s in Sess.Values) s.Seen = false;
+            foreach (var d in Devs.Values)
+            {
+                if (d.State != STATE_ACTIVE || d.SessMgr == null) continue;
+                IAudioSessionEnumerator en;
+                try { if (d.SessMgr.GetSessionEnumerator(out en) != 0 || en == null) continue; }
+                catch { continue; }
+                int count;
+                en.GetCount(out count);
+                for (int i = 0; i < count; i++)
+                {
+                    object o;
+                    if (en.GetSession(i, out o) != 0 || o == null) continue;
+                    var ctl = o as IAudioSessionControl2;
+                    if (ctl == null) continue;
+                    int st;
+                    ctl.GetState(out st);
+                    if (st == 2) continue; // expired
+                    int pid;
+                    ctl.GetProcessId(out pid);
+                    if (pid == MyPid) continue;
+                    string inst;
+                    if (ctl.GetSessionInstanceIdentifier(out inst) != 0 || inst == null) continue;
+                    string key = d.Id + "|" + inst;
+                    SessEntry s;
+                    if (!Sess.TryGetValue(key, out s))
+                    {
+                        s = new SessEntry();
+                        s.InstanceId = key;
+                        s.Key = KeyFor("s:" + key);
+                        s.Ctl = ctl;
+                        s.Meter = o as IAudioMeterInformation;
+                        s.Vol = o as ISimpleAudioVolume;
+                        Sess[key] = s;
+                    }
+                    s.DevKey = d.Key;
+                    s.Seen = true;
+                }
+            }
+            var gone = new List<string>();
+            foreach (var kv in Sess) if (!kv.Value.Seen) gone.Add(kv.Key);
+            foreach (var k in gone) Sess.Remove(k);
+        }
+
+        static ProcInfo GetProc(int pid)
+        {
+            ProcInfo pi;
+            if (ProcCache.TryGetValue(pid, out pi)) return pi;
+            pi = new ProcInfo();
+            if (pid > 0)
+            {
+                IntPtr h = OpenProcess(0x1000, false, pid);
+                if (h != IntPtr.Zero)
+                {
+                    var sb = new StringBuilder(1024);
+                    int size = sb.Capacity;
+                    if (QueryFullProcessImageName(h, 0, sb, ref size)) pi.Path = sb.ToString();
+                    CloseHandle(h);
+                }
+                if (pi.Path != null)
+                {
+                    pi.Name = Path.GetFileNameWithoutExtension(pi.Path);
+                    try
+                    {
+                        var fvi = FileVersionInfo.GetVersionInfo(pi.Path);
+                        pi.Desc = fvi.FileDescription;
+                        if (string.IsNullOrWhiteSpace(pi.Desc)) pi.Desc = fvi.ProductName;
+                    }
+                    catch { }
+                    EmitIcon(pi.Path);
+                }
+                else
+                {
+                    try { pi.Name = Process.GetProcessById(pid).ProcessName; } catch { }
+                }
+            }
+            ProcCache[pid] = pi;
+            return pi;
+        }
+
+        static void RefreshProcNames()
+        {
+            var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var p in Process.GetProcesses())
+            {
+                try { set.Add(p.ProcessName); } catch { }
+                p.Dispose();
+            }
+            var arr = new string[set.Count];
+            set.CopyTo(arr);
+            ProcNames = arr;
+        }
+
+        // Which APO DLLs are really loaded in the audio engine. Needs admin rights; otherwise null.
+        static void CheckAudiodg()
+        {
+            var dlls = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var d in Devs.Values) foreach (var a in d.Apos) if (!string.IsNullOrEmpty(a.Dll)) dlls.Add(Path.GetFileName(a.Dll));
+            var found = new List<string>();
+            bool access = false;
+            try
+            {
+                foreach (var p in Process.GetProcessesByName("audiodg"))
+                {
+                    try
+                    {
+                        foreach (ProcessModule m in p.Modules)
+                        {
+                            access = true;
+                            string fn = Path.GetFileName(m.FileName);
+                            if (dlls.Contains(fn) && !found.Contains(fn)) found.Add(fn);
+                        }
+                    }
+                    catch { }
+                    p.Dispose();
+                }
+            }
+            catch { }
+            DgAccess = access;
+            DgModules = found;
+        }
+
+        // ---------------------------------------------------------------- output
+
+        static void EmitState()
+        {
+            var sb = new StringBuilder(8192);
+            sb.Append("{\"t\":\"state\",\"admin\":").Append(IsAdmin ? "true" : "false");
+            sb.Append(",\"inputMonitor\":").Append(InputMonitor ? "true" : "false");
+            sb.Append(",\"defaults\":{");
+            bool first = true;
+            foreach (var kv in Defaults)
+            {
+                if (!first) sb.Append(',');
+                first = false;
+                JStr(sb, kv.Key); sb.Append(':'); JStr(sb, kv.Value);
+            }
+            sb.Append("},\"devices\":[");
+            first = true;
+            foreach (var d in Devs.Values)
+            {
+                if (!first) sb.Append(',');
+                first = false;
+                sb.Append("{\"key\":").Append(d.Key);
+                sb.Append(",\"id\":"); JStr(sb, d.Id);
+                sb.Append(",\"guid\":"); JStr(sb, d.Guid);
+                sb.Append(",\"flow\":\"").Append(d.IsCapture ? "capture" : "render").Append('"');
+                sb.Append(",\"state\":").Append(d.State);
+                sb.Append(",\"name\":"); JStr(sb, d.Name);
+                sb.Append(",\"desc\":"); JStr(sb, d.Desc);
+                sb.Append(",\"iface\":"); JStr(sb, d.Iface);
+                sb.Append(",\"bus\":"); JStr(sb, d.Bus);
+                sb.Append(",\"formFactor\":").Append(d.FormFactor);
+                sb.Append(",\"channels\":").Append(d.Channels);
+                sb.Append(",\"rate\":").Append(d.Rate);
+                sb.Append(",\"bits\":").Append(d.Bits);
+                sb.Append(",\"float\":").Append(d.IsFloat ? "true" : "false");
+                sb.Append(",\"sysFxDisabled\":").Append(d.SysFxDisabled);
+                sb.Append(",\"monitoring\":").Append(d.CaptureClient != null ? "true" : "false");
+                if (d.Vol != null)
+                {
+                    float v = 0; bool m = false; float db = 0;
+                    d.Vol.GetMasterVolumeLevelScalar(out v);
+                    d.Vol.GetMasterVolumeLevel(out db);
+                    d.Vol.GetMute(out m);
+                    sb.Append(",\"volume\":").Append(F(v));
+                    sb.Append(",\"volumeDb\":").Append(F(db));
+                    sb.Append(",\"mute\":").Append(m ? "true" : "false");
+                }
+                sb.Append(",\"apos\":[");
+                for (int i = 0; i < d.Apos.Count; i++)
+                {
+                    var a = d.Apos[i];
+                    if (i > 0) sb.Append(',');
+                    sb.Append("{\"slot\":\"").Append(a.Slot).Append('"');
+                    sb.Append(",\"composite\":").Append(a.Composite ? "true" : "false");
+                    sb.Append(",\"clsid\":"); JStr(sb, a.Clsid);
+                    sb.Append(",\"name\":"); JStr(sb, a.Name);
+                    sb.Append(",\"dll\":"); JStr(sb, a.Dll);
+                    sb.Append('}');
+                }
+                sb.Append("]}");
+            }
+            sb.Append("],\"sessions\":[");
+            first = true;
+            foreach (var s in Sess.Values)
+            {
+                try
+                {
+                    int st, pid;
+                    s.Ctl.GetState(out st);
+                    s.Ctl.GetProcessId(out pid);
+                    bool sys = s.Ctl.IsSystemSoundsSession() == 0;
+                    string disp;
+                    s.Ctl.GetDisplayName(out disp);
+                    ProcInfo pi = GetProc(pid);
+                    float v = 1; bool m = false;
+                    if (s.Vol != null) { s.Vol.GetMasterVolume(out v); s.Vol.GetMute(out m); }
+                    var one = new StringBuilder();
+                    one.Append("{\"key\":").Append(s.Key);
+                    one.Append(",\"devKey\":").Append(s.DevKey);
+                    one.Append(",\"pid\":").Append(pid);
+                    one.Append(",\"state\":").Append(st);
+                    one.Append(",\"system\":").Append(sys ? "true" : "false");
+                    one.Append(",\"display\":"); JStr(one, disp);
+                    one.Append(",\"proc\":"); JStr(one, pi.Name);
+                    one.Append(",\"path\":"); JStr(one, pi.Path);
+                    one.Append(",\"desc\":"); JStr(one, pi.Desc);
+                    one.Append(",\"volume\":").Append(F(v));
+                    one.Append(",\"mute\":").Append(m ? "true" : "false");
+                    one.Append('}');
+                    if (!first) sb.Append(',');
+                    first = false;
+                    sb.Append(one);
+                }
+                catch { }
+            }
+            sb.Append("],\"eqapo\":");
+            AppendEqApo(sb);
+            sb.Append(",\"audiodg\":");
+            if (!DgAccess || DgModules == null) sb.Append("null");
+            else
+            {
+                sb.Append('[');
+                for (int i = 0; i < DgModules.Count; i++) { if (i > 0) sb.Append(','); JStr(sb, DgModules[i]); }
+                sb.Append(']');
+            }
+            sb.Append(",\"procs\":[");
+            for (int i = 0; i < ProcNames.Length; i++) { if (i > 0) sb.Append(','); JStr(sb, ProcNames[i]); }
+            sb.Append("]}");
+            WriteLine(sb.ToString());
+        }
+
+        static void AppendEqApo(StringBuilder sb)
+        {
+            using (var hk = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64))
+            using (var k = hk.OpenSubKey(@"SOFTWARE\EqualizerAPO"))
+            {
+                if (k == null) { sb.Append("null"); return; }
+                sb.Append("{\"installPath\":"); JStr(sb, k.GetValue("InstallPath") as string);
+                sb.Append(",\"configPath\":"); JStr(sb, k.GetValue("ConfigPath") as string);
+                sb.Append(",\"devices\":[");
+                using (var ch = k.OpenSubKey("Child APOs"))
+                {
+                    if (ch != null)
+                    {
+                        string[] names = ch.GetSubKeyNames();
+                        for (int i = 0; i < names.Length; i++) { if (i > 0) sb.Append(','); JStr(sb, names[i].ToLowerInvariant()); }
+                    }
+                }
+                sb.Append("]}");
+            }
+        }
+
+        static void EmitInventory()
+        {
+            var sb = new StringBuilder(32768);
+            sb.Append("{\"t\":\"inv\",\"programs\":[");
+            bool first = true;
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            RegistryHive[] hives = { RegistryHive.LocalMachine, RegistryHive.LocalMachine, RegistryHive.CurrentUser };
+            RegistryView[] views = { RegistryView.Registry64, RegistryView.Registry32, RegistryView.Registry64 };
+            for (int h = 0; h < hives.Length; h++)
+            {
+                try
+                {
+                    using (var hk = RegistryKey.OpenBaseKey(hives[h], views[h]))
+                    using (var un = hk.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"))
+                    {
+                        if (un == null) continue;
+                        foreach (string sub in un.GetSubKeyNames())
+                        {
+                            using (var k = un.OpenSubKey(sub))
+                            {
+                                if (k == null) continue;
+                                string name = k.GetValue("DisplayName") as string;
+                                if (string.IsNullOrWhiteSpace(name) || !seen.Add(name)) continue;
+                                if (!first) sb.Append(',');
+                                first = false;
+                                sb.Append("{\"n\":"); JStr(sb, name);
+                                sb.Append(",\"p\":"); JStr(sb, k.GetValue("Publisher") as string);
+                                sb.Append(",\"v\":"); JStr(sb, k.GetValue("DisplayVersion") as string);
+                                sb.Append(",\"l\":"); JStr(sb, k.GetValue("InstallLocation") as string);
+                                sb.Append('}');
+                            }
+                        }
+                    }
+                }
+                catch { }
+            }
+            sb.Append("],\"appx\":[");
+            first = true;
+            try
+            {
+                using (var k = Registry.CurrentUser.OpenSubKey(@"Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\Repository\Packages"))
+                {
+                    if (k != null)
+                        foreach (string n in k.GetSubKeyNames())
+                        {
+                            if (n.StartsWith("Microsoft.", StringComparison.OrdinalIgnoreCase) && n.IndexOf("Sound", StringComparison.OrdinalIgnoreCase) < 0) continue;
+                            if (!first) sb.Append(',');
+                            first = false;
+                            JStr(sb, n);
+                        }
+                }
+            }
+            catch { }
+            sb.Append("]}");
+            WriteLine(sb.ToString());
+        }
+
+        static readonly float[] PeakBuf = new float[16];
+
+        static void EmitMeters()
+        {
+            var sb = new StringBuilder(1024);
+            sb.Append("{\"t\":\"m\",\"d\":{");
+            bool first = true;
+            foreach (var d in Devs.Values)
+            {
+                if (d.Meter == null) continue;
+                int n;
+                if (d.Meter.GetMeteringChannelCount(out n) != 0) continue;
+                if (n < 1) n = 1;
+                if (n > PeakBuf.Length) n = PeakBuf.Length;
+                var arr = new float[n];
+                if (d.Meter.GetChannelsPeakValues(n, arr) != 0) continue;
+                if (!first) sb.Append(',');
+                first = false;
+                sb.Append('"').Append(d.Key).Append("\":[");
+                for (int i = 0; i < n; i++) { if (i > 0) sb.Append(','); sb.Append(F(arr[i])); }
+                sb.Append(']');
+            }
+            sb.Append("},\"s\":{");
+            first = true;
+            foreach (var s in Sess.Values)
+            {
+                if (s.Meter == null) continue;
+                float p;
+                try { if (s.Meter.GetPeakValue(out p) != 0) continue; } catch { continue; }
+                if (!first) sb.Append(',');
+                first = false;
+                sb.Append('"').Append(s.Key).Append("\":").Append(F(p));
+            }
+            sb.Append("}}");
+            WriteLine(sb.ToString());
+        }
+
+        static void EmitIcon(string path)
+        {
+            if (!IconsSent.Add(path)) return;
+            try
+            {
+                using (Icon ic = Icon.ExtractAssociatedIcon(path))
+                {
+                    if (ic == null) return;
+                    using (Bitmap bmp = ic.ToBitmap())
+                    using (var ms = new MemoryStream())
+                    {
+                        bmp.Save(ms, ImageFormat.Png);
+                        var sb = new StringBuilder();
+                        sb.Append("{\"t\":\"icon\",\"path\":"); JStr(sb, path);
+                        sb.Append(",\"png\":\"").Append(Convert.ToBase64String(ms.ToArray())).Append("\"}");
+                        WriteLine(sb.ToString());
+                    }
+                }
+            }
+            catch { }
+        }
+
+        static void EmitError(string msg)
+        {
+            var sb = new StringBuilder();
+            sb.Append("{\"t\":\"error\",\"msg\":"); JStr(sb, msg); sb.Append('}');
+            WriteLine(sb.ToString());
+        }
+
+        static void WriteLine(string s)
+        {
+            try { Out.Write(s); Out.Write('\n'); Out.Flush(); }
+            catch { Environment.Exit(0); }
+        }
+
+        static string F(double v)
+        {
+            if (double.IsNaN(v) || double.IsInfinity(v)) return "0";
+            return v.ToString("0.####", CultureInfo.InvariantCulture);
+        }
+
+        static void JStr(StringBuilder sb, string s)
+        {
+            if (s == null) { sb.Append("null"); return; }
+            sb.Append('"');
+            foreach (char c in s)
+            {
+                switch (c)
+                {
+                    case '"': sb.Append("\\\""); break;
+                    case '\\': sb.Append("\\\\"); break;
+                    case '\n': sb.Append("\\n"); break;
+                    case '\r': sb.Append("\\r"); break;
+                    case '\t': sb.Append("\\t"); break;
+                    default:
+                        if (c < 0x20) sb.Append("\\u").Append(((int)c).ToString("x4"));
+                        else sb.Append(c);
+                        break;
+                }
+            }
+            sb.Append('"');
+        }
+    }
+}

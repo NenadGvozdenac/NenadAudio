@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="sr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'" />
+  <title>NenadAudio</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="titlebar">
+    <div class="brand">
+      <div class="brand-mark"><span></span><span></span><span></span><span></span></div>
+      <div class="brand-text">
+        <strong>NenadAudio</strong>
+        <small>Audio monitor</small>
+      </div>
+    </div>
+    <div class="live" id="live"><span class="dot"></span><span id="live-text">Povezivanje...</span></div>
+  </header>
+
+  <div class="shell">
+    <nav class="sidebar" id="nav">
+      <button class="nav-item active" data-view="overview"><span data-icon="LayoutDashboard"></span><span>Pregled</span></button>
+      <button class="nav-item" data-view="outputs"><span data-icon="Speaker"></span><span>Izlazi</span><em id="count-outputs"></em></button>
+      <button class="nav-item" data-view="inputs"><span data-icon="Mic"></span><span>Ulazi</span><em id="count-inputs"></em></button>
+      <button class="nav-item" data-view="apps"><span data-icon="AppWindow"></span><span>Aplikacije</span><em id="count-apps"></em></button>
+      <button class="nav-item" data-view="software"><span data-icon="SlidersHorizontal"></span><span>Softver i efekti</span><em id="count-software"></em></button>
+      <div class="nav-spacer"></div>
+      <div class="side-card" id="side-status"></div>
+    </nav>
+    <main class="main" id="view"></main>
+  </div>
+
+  <script src="vendor/lucide.min.js"></script>
+  <script src="catalog.js"></script>
+  <script src="eqmath.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
