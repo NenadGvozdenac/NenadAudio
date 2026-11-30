@@ -297,6 +297,7 @@ namespace NenadAudio
             reader.IsBackground = true;
             reader.Start();
 
+            long lastBt = -100000;
             long lastState = -100000, lastInv = -100000, lastProcs = -100000, lastDg = -100000, lastProcCacheClear = 0;
             while (true)
             {
@@ -321,6 +322,11 @@ namespace NenadAudio
                 {
                     try { EmitInventory(); } catch (Exception ex) { EmitError("inv: " + ex.Message); }
                     lastInv = now;
+                }
+                if (now - lastBt >= 30000)
+                {
+                    try { EmitBatteries(); } catch (Exception ex) { EmitError("bt: " + ex.Message); }
+                    lastBt = now;
                 }
                 try { EmitMeters(); } catch (Exception ex) { EmitError("meters: " + ex.Message); }
                 Thread.Sleep(33);
@@ -1015,6 +1021,82 @@ namespace NenadAudio
         {
             var sb = new StringBuilder();
             sb.Append("{\"t\":\"error\",\"msg\":"); JStr(sb, msg); sb.Append('}');
+            WriteLine(sb.ToString());
+        }
+
+        // ------------------------------------------------------------ peripheral batteries
+        // Windows stores the battery level of Bluetooth devices in DEVPKEY_Bluetooth_Battery.
+        // Also reports whether a Keychron Link 2.4 GHz receiver is plugged in.
+
+        [StructLayout(LayoutKind.Sequential)]
+        struct SP_DEVINFO_DATA { public int cbSize; public Guid ClassGuid; public int DevInst; public IntPtr Reserved; }
+
+        [StructLayout(LayoutKind.Sequential)]
+        struct DEVPROPKEY
+        {
+            public Guid fmtid; public int pid;
+            public DEVPROPKEY(string g, int p) { fmtid = new Guid(g); pid = p; }
+        }
+
+        [DllImport("setupapi.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        static extern IntPtr SetupDiGetClassDevsW(IntPtr classGuid, string enumerator, IntPtr hwnd, int flags);
+        [DllImport("setupapi.dll", SetLastError = true)]
+        static extern bool SetupDiEnumDeviceInfo(IntPtr set, int index, ref SP_DEVINFO_DATA data);
+        [DllImport("setupapi.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        static extern bool SetupDiGetDevicePropertyW(IntPtr set, ref SP_DEVINFO_DATA data, ref DEVPROPKEY key, out int type, byte[] buffer, int size, out int required, int flags);
+        [DllImport("setupapi.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        static extern bool SetupDiGetDeviceInstanceIdW(IntPtr set, ref SP_DEVINFO_DATA data, StringBuilder id, int size, out int required);
+        [DllImport("setupapi.dll")]
+        static extern bool SetupDiDestroyDeviceInfoList(IntPtr set);
+
+        static DEVPROPKEY DK_Battery = new DEVPROPKEY("104EA319-6EE2-4701-BD47-8DDBF425BBE5", 2);
+        static DEVPROPKEY DK_FriendlyName = new DEVPROPKEY("a45c254e-df1c-4efd-8020-67d146a850e0", 14);
+        static DEVPROPKEY DK_DeviceDesc = new DEVPROPKEY("a45c254e-df1c-4efd-8020-67d146a850e0", 2);
+
+        static string DevString(IntPtr set, ref SP_DEVINFO_DATA d, ref DEVPROPKEY key)
+        {
+            var buf = new byte[1024];
+            int type, req;
+            if (!SetupDiGetDevicePropertyW(set, ref d, ref key, out type, buf, buf.Length, out req, 0) || type != 0x12) return null;
+            return Encoding.Unicode.GetString(buf, 0, Math.Max(0, req)).TrimEnd('\0');
+        }
+
+        static void EmitBatteries()
+        {
+            var sb = new StringBuilder();
+            sb.Append("{\"t\":\"bt\",\"devices\":[");
+            bool first = true, keychronLink = false;
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            IntPtr set = SetupDiGetClassDevsW(IntPtr.Zero, null, IntPtr.Zero, 6); // PRESENT | ALLCLASSES
+            if (set == IntPtr.Zero || set == new IntPtr(-1)) return;
+            try
+            {
+                var idBuf = new StringBuilder(512);
+                for (int i = 0; ; i++)
+                {
+                    var d = new SP_DEVINFO_DATA();
+                    d.cbSize = Marshal.SizeOf(typeof(SP_DEVINFO_DATA));
+                    if (!SetupDiEnumDeviceInfo(set, i, ref d)) break;
+                    int req;
+                    idBuf.Length = 0;
+                    string inst = SetupDiGetDeviceInstanceIdW(set, ref d, idBuf, idBuf.Capacity, out req) ? idBuf.ToString() : "";
+                    if (inst.IndexOf("VID_3434&PID_D030", StringComparison.OrdinalIgnoreCase) >= 0) keychronLink = true;
+
+                    var buf = new byte[8];
+                    int type;
+                    if (!SetupDiGetDevicePropertyW(set, ref d, ref DK_Battery, out type, buf, buf.Length, out req, 0) || type != 3) continue;
+                    string name = DevString(set, ref d, ref DK_FriendlyName) ?? DevString(set, ref d, ref DK_DeviceDesc) ?? inst;
+                    if (!seen.Add(name)) continue;
+                    if (!first) sb.Append(',');
+                    first = false;
+                    sb.Append("{\"name\":"); JStr(sb, name);
+                    sb.Append(",\"battery\":").Append(buf[0]);
+                    sb.Append(",\"id\":"); JStr(sb, inst);
+                    sb.Append('}');
+                }
+            }
+            finally { SetupDiDestroyDeviceInfoList(set); }
+            sb.Append("],\"keychronLink\":").Append(keychronLink ? "true" : "false").Append('}');
             WriteLine(sb.ToString());
         }
 

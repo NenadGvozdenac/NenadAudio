@@ -1,7 +1,7 @@
 {
   "name": "nenad-audio",
   "productName": "NenadAudio",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Live overview of Windows audio outputs, inputs, apps and audio software",
   "main": "main.js",
   "author": "Nenad",

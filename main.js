@@ -80,6 +80,10 @@ function startHelper() {
       case 'eqtest':
         send('audio:eqtest', msg);
         break;
+      case 'bt':
+        lastBt = msg;
+        send('periph:bt', msg);
+        break;
       case 'error':
         console.warn('[helper]', msg.msg);
         break;
@@ -99,6 +103,97 @@ const CMD_RE = /^(refresh|inputmon [01]|default (all|console|comm) \{[0-9.]+\}\.
 function helperCmd(command) {
   if (!CMD_RE.test(command)) return;
   if (helper && helper.stdin.writable) helper.stdin.write(command + '\n');
+}
+
+// ------------------------------------------------------------------ Logitech G HUB batteries
+// G HUB runs a local websocket (ws://localhost:9010) that its own UI uses. Battery state of
+// Logitech wireless devices is read from there; nothing is changed on the devices.
+
+let lastBt = null;
+const ghub = { connected: false, devices: {} };
+let ghubSocket = null;
+let ghubPoll = null;
+
+function ghubPublish() {
+  send('periph:ghub', { connected: ghub.connected, devices: Object.values(ghub.devices) });
+}
+
+function ghubSend(verb, p) {
+  if (ghubSocket && ghubSocket.readyState === 1) ghubSocket.send(JSON.stringify({ msgId: '', verb, path: p }));
+}
+
+function ghubRefresh() {
+  ghubSend('GET', '/devices/list');
+}
+
+function startGhub() {
+  if (quitting) return;
+  let ws;
+  try {
+    ws = new WebSocket('ws://localhost:9010', { protocols: ['json'], headers: { Origin: 'file://' } });
+  } catch {
+    setTimeout(startGhub, 15000);
+    return;
+  }
+  ghubSocket = ws;
+  ws.onopen = () => {
+    ghub.connected = true;
+    ghubSend('SUBSCRIBE', '/battery/state/changed');
+    ghubSend('SUBSCRIBE', '/devices/state/changed');
+    ghubRefresh();
+    clearInterval(ghubPoll);
+    ghubPoll = setInterval(ghubRefresh, 60000);
+    ghubPublish();
+  };
+  ws.onmessage = (e) => {
+    let m;
+    try {
+      m = JSON.parse(e.data);
+    } catch {
+      return;
+    }
+    const payload = m.payload || {};
+    if (m.path === '/devices/list') {
+      const infos = payload.deviceInfos || [];
+      const ids = new Set();
+      for (const d of infos) {
+        ids.add(d.id);
+        const prev = ghub.devices[d.id] || {};
+        ghub.devices[d.id] = {
+          ...prev,
+          id: d.id,
+          name: d.extendedDisplayName || d.displayName || d.id,
+          type: d.deviceType || '',
+          hasBattery: !!(d.capabilities && d.capabilities.hasBatteryStatus),
+        };
+        if (ghub.devices[d.id].hasBattery) ghubSend('GET', `/battery/${d.id}/state`);
+      }
+      for (const id of Object.keys(ghub.devices)) if (!ids.has(id)) delete ghub.devices[id];
+      ghubPublish();
+    } else if (m.path === '/devices/state/changed') {
+      ghubRefresh();
+    } else if (/^\/battery\//.test(m.path) && payload.deviceId) {
+      const d = ghub.devices[payload.deviceId] || { id: payload.deviceId, name: payload.deviceId, hasBattery: true };
+      ghub.devices[payload.deviceId] = {
+        ...d,
+        percentage: payload.percentage,
+        charging: !!payload.charging,
+        fullyCharged: !!payload.fullyCharged,
+        critical: !!payload.criticalLevel,
+        hoursLeft: typeof payload.mileage === 'number' ? payload.mileage : null,
+        updated: Date.now(),
+      };
+      ghubPublish();
+    }
+  };
+  ws.onerror = () => {};
+  ws.onclose = () => {
+    ghub.connected = false;
+    ghubSocket = null;
+    clearInterval(ghubPoll);
+    ghubPublish();
+    if (!quitting) setTimeout(startGhub, 15000);
+  };
 }
 
 // ------------------------------------------------------------------ Equalizer APO config
@@ -132,6 +227,8 @@ function openTarget(target) {
   switch (target) {
     case 'sound-settings':
       return shell.openExternal('ms-settings:sound');
+    case 'bluetooth':
+      return shell.openExternal('ms-settings:bluetooth');
     case 'volume-mixer':
       return shell.openExternal('ms-settings:apps-volume');
     case 'mmsys':
@@ -205,7 +302,7 @@ async function captureViews(dir) {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   await new Promise((r) => win.webContents.once('did-finish-load', r));
   await wait(5000);
-  for (const view of ['overview', 'outputs', 'inputs', 'apps', 'software']) {
+  for (const view of ['overview', 'outputs', 'inputs', 'apps', 'software', 'batteries']) {
     await win.webContents.executeJavaScript(`go('${view}')`);
     await wait(2500);
     const img = await win.webContents.capturePage();
@@ -247,6 +344,8 @@ if (!app.requestSingleInstanceLock()) {
       icons,
       settings,
       helperRunning: !!helper,
+      bt: lastBt,
+      ghub: { connected: ghub.connected, devices: Object.values(ghub.devices) },
     }));
     ipcMain.on('audio:cmd', (_e, command) => helperCmd(command));
     ipcMain.handle('eq:get', () => readEqApo(lastState && lastState.eqapo && lastState.eqapo.configPath));
@@ -265,6 +364,7 @@ if (!app.requestSingleInstanceLock()) {
     });
 
     startHelper();
+    startGhub();
     createWindow();
   });
 

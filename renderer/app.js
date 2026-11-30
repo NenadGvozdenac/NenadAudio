@@ -842,6 +842,122 @@ function viewSoftware() {
     ${soft.length ? `<div class="grid soft">${soft.map(softCard).join('')}</div>` : '<div class="empty">Scanning installed programs...</div>'}`;
 }
 
+// ====================================================================== views: batteries
+
+function periphType(name, type) {
+  const s = `${type || ''} ${name || ''}`.toLowerCase();
+  if (/mouse|mice|g50|g30|g70|mx master|mx anywhere/.test(s)) return 'mouse';
+  if (/keyboard|keychron|k\d+ |kbd/.test(s)) return 'keyboard';
+  if (/headset|headphone|buds|airpods|wh-|wf-|earbud/.test(s)) return 'headset';
+  if (/controller|gamepad|dualsense|xbox/.test(s)) return 'controller';
+  return 'device';
+}
+
+const PERIPH_ICON = { mouse: 'Mouse', keyboard: 'Keyboard', headset: 'Headphones', controller: 'Gamepad2', device: 'Bluetooth' };
+
+// All peripherals with a known (or knowingly unknown) battery level.
+function peripherals() {
+  const list = [];
+  const g = S.ghub;
+  if (g && g.devices) {
+    for (const d of g.devices) {
+      if (!d.hasBattery) continue;
+      list.push({ key: 'g:' + d.id, name: d.name, kind: periphType(d.name, d.type), pct: d.percentage, charging: d.charging, full: d.fullyCharged, critical: d.critical, hours: d.hoursLeft, source: 'Logitech G HUB' });
+    }
+  }
+  const bt = S.bt;
+  if (bt && bt.devices) {
+    for (const d of bt.devices) list.push({ key: 'b:' + d.id, name: d.name, kind: periphType(d.name), pct: d.battery, source: 'Bluetooth' });
+  }
+  if (bt && bt.keychronLink && !list.some((p) => /keychron/i.test(p.name))) {
+    list.push({
+      key: 'keychron-link', name: 'Keychron keyboard', kind: 'keyboard', pct: null, source: 'Keychron Link (2.4 GHz)',
+      note: 'Keychron keyboards with stock firmware do not report their battery through the Link receiver, only over Bluetooth. Switch the keyboard to Bluetooth mode and the level will show up here automatically.',
+    });
+  }
+  return list;
+}
+
+function batteryColor(p) {
+  if (p == null) return '#5f6779';
+  if (p <= 15) return '#f87171';
+  if (p <= 35) return '#fbbf24';
+  return '#34d399';
+}
+
+function batterySvg(p, charging) {
+  const fillW = p == null ? 0 : Math.max(3, Math.round(108 * Math.min(100, p) / 100));
+  const col = batteryColor(p);
+  return `<svg class="battery-art" viewBox="0 0 140 64" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="batShell" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b3344"/><stop offset="1" stop-color="#151a25"/></linearGradient>
+      <linearGradient id="batGloss" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.28"/><stop offset="0.5" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    </defs>
+    <rect x="2" y="4" width="124" height="56" rx="12" fill="url(#batShell)" stroke="#ffffff" stroke-opacity="0.14" stroke-width="2"/>
+    <rect x="128" y="22" width="9" height="20" rx="4" fill="#3a4356"/>
+    ${p == null ? '' : `<rect class="bat-fill" x="10" y="12" width="${fillW}" height="40" rx="7" fill="${col}"/>
+    <rect x="10" y="12" width="${fillW}" height="40" rx="7" fill="url(#batGloss)"/>`}
+    ${p == null ? '<text x="64" y="41" text-anchor="middle" font-size="22" font-weight="700" fill="#5f6779" font-family="Segoe UI, sans-serif">?</text>' : ''}
+    ${charging ? '<path d="M70 14 L56 35 H66 L60 52 L76 29 H66 Z" fill="#fff" stroke="#0a0c11" stroke-width="2" stroke-linejoin="round"/>' : ''}
+  </svg>`;
+}
+
+function fmtHours(h) {
+  if (h == null) return null;
+  if (h >= 48) return `about ${Math.round(h / 24)} days`;
+  if (h >= 1) return `about ${Math.round(h)} h`;
+  return `about ${Math.round(h * 60)} min`;
+}
+
+function batteryCard(p) {
+  const status = [];
+  if (p.pct != null) {
+    if (p.charging) status.push(`<span class="chip ok">${icon('Zap', 12)} ${p.full ? 'Fully charged' : 'Charging'}</span>`);
+    else if (p.critical || p.pct <= 15) status.push(`<span class="chip bad">${icon('BatteryLow', 12)} Low, charge soon</span>`);
+    if (p.hours != null && !p.charging) status.push(`<span class="chip">${icon('Clock', 12)} ${fmtHours(p.hours)} left</span>`);
+    if (p.hours != null && p.charging) status.push(`<span class="chip">${icon('Clock', 12)} ${fmtHours(p.hours)} of use at this level</span>`);
+  } else {
+    status.push(`<span class="chip warn">${icon('CircleHelp', 12)} Level not available</span>`);
+  }
+  return `<div class="card bat-card ${p.pct == null ? 'unknown' : ''}">
+    <div class="card-head">
+      <div class="tile">${icon(PERIPH_ICON[p.kind] || 'Bluetooth', 22)}</div>
+      <div class="titles"><h3>${esc(p.name)}</h3><div class="sub">${esc(p.source)}</div></div>
+    </div>
+    <div class="bat-main">
+      ${batterySvg(p.pct, p.charging)}
+      <div class="bat-pct" style="color:${batteryColor(p.pct)}">${p.pct != null ? `${p.pct}<small>%</small>` : '-'}</div>
+    </div>
+    <div class="chips">${status.join('')}</div>
+    ${p.note ? `<p class="bat-note">${esc(p.note)}</p>` : ''}
+  </div>`;
+}
+
+function viewBatteries() {
+  const list = peripherals();
+  const g = S.ghub;
+  const notes = [];
+  if (!g || !g.connected) notes.push(`<div class="notice">${icon('Info', 16)}<div>Logitech G HUB is not running, so Logitech wireless devices cannot be read. Start G HUB to see their battery here.</div></div>`);
+  return `
+    <div class="page-head">
+      <div><h1>Batteries</h1><p>Battery level of your wireless mouse, keyboard and other devices</p></div>
+      <div class="actions"><button class="btn" data-action="open" data-target="bluetooth">${icon('Bluetooth', 15)} Bluetooth settings</button></div>
+    </div>
+    ${notes.join('')}
+    ${list.length ? `<div class="grid bats">${list.map(batteryCard).join('')}</div>` : '<div class="empty">No wireless devices with a battery found</div>'}
+    <div class="notice info" style="margin-top:18px">${icon('Info', 16)}<div>Sources: Logitech devices through the local G HUB service, Bluetooth devices through Windows. Devices on other 2.4 GHz receivers only show up if their maker exposes the battery level to the computer.</div></div>`;
+}
+
+function sideBatteries() {
+  const list = peripherals().filter((p) => p.pct != null);
+  if (!list.length) return '';
+  return list.map((p) => `<button class="side-bat" data-action="nav" data-view="batteries" title="${esc(p.name)} · ${esc(p.source)}">
+      ${icon(PERIPH_ICON[p.kind] || 'Bluetooth', 14)}<span class="nm">${esc(p.name.replace(/ (Wireless|Gaming|Mouse|Keyboard).*$/i, ''))}</span>
+      ${p.charging ? icon('Zap', 12) : ''}<span class="pc" style="color:${batteryColor(p.pct)}">${p.pct}%</span>
+      <span class="mini-bat"><i style="width:${Math.min(100, p.pct)}%;background:${batteryColor(p.pct)}"></i></span>
+    </button>`).join('');
+}
+
 // ====================================================================== rendering
 
 const VIEWS = {
@@ -850,6 +966,7 @@ const VIEWS = {
   inputs: () => viewDevices('capture'),
   apps: viewApps,
   software: viewSoftware,
+  batteries: viewBatteries,
 };
 
 function signature() {
@@ -858,7 +975,7 @@ function signature() {
   const devs = st.devices.map((d) => [d.key, d.state, d.name, d.apos.length, d.sysFxDisabled, d.monitoring, d.rate, d.bits, d.mute, d.flow === 'capture' && d.volume < 0.25].join(':')).join('|');
   const sess = st.sessions.map((s) => [s.key, s.devKey, s.state, s.pid, S.icons[s.path] ? 1 : 0].join(':')).join('|');
   const extra = S.view === 'software' ? ((st.procs || []).length + ':' + (S.inv ? S.inv.programs.length + ':' + S.inv.appx.length : 0)) : '';
-  return [S.view, devs, sess, JSON.stringify(st.defaults), st.admin, st.inputMonitor, JSON.stringify(st.audiodg), S.eq ? S.eq.files.map((f) => f.modified).join() + S.eq.filters.length : '', S.showInactiveApps, extra, S.eqTest ? (S.eqTest.verdict || 'running') + S.eqTest.devKey : ''].join('#');
+  return [S.view, devs, sess, JSON.stringify(st.defaults), st.admin, st.inputMonitor, JSON.stringify(st.audiodg), S.eq ? S.eq.files.map((f) => f.modified).join() + S.eq.filters.length : '', S.showInactiveApps, extra, S.view === 'batteries' ? JSON.stringify(peripherals()) : '', S.eqTest ? (S.eqTest.verdict || 'running') + S.eqTest.devKey : ''].join('#');
 }
 
 function isDragging() {
@@ -895,6 +1012,10 @@ function renderChrome() {
   $('#count-inputs').textContent = S.state ? devices('capture').length : '';
   const playing = sessions().filter((s) => s.state === 1 && !s.system).length;
   $('#count-apps').textContent = S.state ? playing : '';
+  const bats = peripherals();
+  $('#count-batteries').textContent = bats.length ? bats.length : '';
+  $('#side-batteries').innerHTML = sideBatteries();
+  $('#side-batteries').style.display = bats.some((b) => b.pct != null) ? '' : 'none';
   $('#count-software').textContent = S.inv ? detectSoftware().filter((x) => x.installed).length + (S.state && S.state.eqapo ? 1 : 0) : '';
 
   const admin = S.state && S.state.admin;
@@ -1106,7 +1227,7 @@ function bindEvents() {
   main.addEventListener('pointerup', release);
 
   window.addEventListener('keydown', (e) => {
-    if (e.ctrlKey && /^[1-5]$/.test(e.key)) go(Object.keys(VIEWS)[+e.key - 1]);
+    if (e.ctrlKey && /^[1-6]$/.test(e.key)) go(Object.keys(VIEWS)[+e.key - 1]);
   });
 }
 
@@ -1133,6 +1254,8 @@ async function init() {
   S.inv = r.inv;
   S.icons = r.icons || {};
   S.helper = r.helperRunning;
+  S.bt = r.bt;
+  S.ghub = r.ghub;
 
   window.audio.on('audio:state', (st) => {
     S.state = st;
@@ -1153,6 +1276,14 @@ async function init() {
     renderChrome();
   });
   window.audio.on('audio:eqtest', onEqTestResult);
+  window.audio.on('periph:bt', (bt) => {
+    S.bt = bt;
+    render();
+  });
+  window.audio.on('periph:ghub', (g) => {
+    S.ghub = g;
+    render();
+  });
   window.audio.on('eq:changed', (eq) => {
     S.eq = eq;
     render();
