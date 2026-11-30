@@ -154,6 +154,23 @@ namespace NenadAudio
         [PreserveSig] int Start();
         [PreserveSig] int Stop();
         [PreserveSig] int Reset();
+        [PreserveSig] int SetEventHandle(IntPtr handle);
+        [PreserveSig] int GetService(ref Guid iid, [MarshalAs(UnmanagedType.IUnknown)] out object service);
+    }
+
+    [ComImport, Guid("F294ACFC-3146-4483-A7BF-ADDCA7C260E2"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IAudioRenderClient
+    {
+        [PreserveSig] int GetBuffer(int frames, out IntPtr data);
+        [PreserveSig] int ReleaseBuffer(int frames, int flags);
+    }
+
+    [ComImport, Guid("C8ADBD64-E71E-48a0-A4DE-185C395CD317"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IAudioCaptureClient
+    {
+        [PreserveSig] int GetBuffer(out IntPtr data, out int frames, out int flags, out long devicePosition, out long qpcPosition);
+        [PreserveSig] int ReleaseBuffer(int frames);
+        [PreserveSig] int GetNextPacketSize(out int frames);
     }
 
     // Undocumented but long-stable interface used by the Windows sound panel to change the default device.
@@ -350,6 +367,14 @@ namespace NenadAudio
                 if (d == null || d.Vol == null) return false;
                 if (c == "vol") d.Vol.SetMasterVolumeLevelScalar(Clamp01(ParseFloat(p[2])), ref ctx);
                 else d.Vol.SetMute(p[2] == "1", ref ctx);
+                return false;
+            }
+            if (c == "eqtest" && p.Length > 2)
+            {
+                string[] fs = p[2].Split(' ');
+                DevEntry d = FindDev(ParseInt(p[1]));
+                if (d == null || d.IsCapture || fs.Length < 2) return false;
+                StartEqTest(d.Id, d.Key, ParseFloat(fs[0]), ParseFloat(fs[1]));
                 return false;
             }
             if ((c == "svol" || c == "smute") && p.Length > 2)
@@ -993,10 +1018,178 @@ namespace NenadAudio
             WriteLine(sb.ToString());
         }
 
+        static readonly object OutLock = new object();
+
         static void WriteLine(string s)
         {
-            try { Out.Write(s); Out.Write('\n'); Out.Flush(); }
-            catch { Environment.Exit(0); }
+            lock (OutLock)
+            {
+                try { Out.Write(s); Out.Write('\n'); Out.Flush(); }
+                catch { Environment.Exit(0); }
+            }
+        }
+
+        // ------------------------------------------------------------ effect test (no admin needed)
+        // Plays two quiet sine tones on a render device while recording the same device in loopback
+        // mode. The loopback stream is the engine output after the APO effects, so comparing the two
+        // measured levels shows whether an EQ curve is being applied.
+
+        static Guid IID_RenderClient = new Guid("F294ACFC-3146-4483-A7BF-ADDCA7C260E2");
+        static Guid IID_CaptureClient = new Guid("C8ADBD64-E71E-48a0-A4DE-185C395CD317");
+        static volatile bool TestRunning;
+
+        static void StartEqTest(string devId, int devKey, double f1, double f2)
+        {
+            if (TestRunning) return;
+            TestRunning = true;
+            var t = new Thread(() =>
+            {
+                try { RunEqTest(devId, devKey, f1, f2); }
+                catch (Exception ex) { EmitTestError(devKey, ex.Message); }
+                finally { TestRunning = false; }
+            });
+            t.IsBackground = true;
+            t.Start();
+        }
+
+        static void EmitTestError(int devKey, string msg)
+        {
+            var sb = new StringBuilder();
+            sb.Append("{\"t\":\"eqtest\",\"key\":").Append(devKey).Append(",\"error\":"); JStr(sb, msg); sb.Append('}');
+            WriteLine(sb.ToString());
+        }
+
+        static void RunEqTest(string devId, int devKey, double f1, double f2)
+        {
+            const float AMP = 0.06f; // about -24 dBFS
+            IMMDevice dev;
+            if (Enumr.GetDevice(devId, out dev) != 0 || dev == null) throw new Exception("device not found");
+            var rc = Activate(dev, IID_AudioClient) as IAudioClient;
+            var lc = Activate(dev, IID_AudioClient) as IAudioClient;
+            if (rc == null || lc == null) throw new Exception("cannot open the device");
+
+            IntPtr fmt;
+            if (rc.GetMixFormat(out fmt) != 0) throw new Exception("cannot read mix format");
+            int ch, rate, bits;
+            bool isFloat;
+            try
+            {
+                int tag = (ushort)Marshal.ReadInt16(fmt, 0);
+                ch = Marshal.ReadInt16(fmt, 2);
+                rate = Marshal.ReadInt32(fmt, 4);
+                bits = Marshal.ReadInt16(fmt, 14);
+                isFloat = tag == 3 || (tag == 0xFFFE && Marshal.ReadInt32(fmt, 24) == 3);
+                if (!isFloat || bits != 32) throw new Exception("mix format is not 32-bit float");
+                int hr = rc.Initialize(0, 0, 3000000, 0, fmt, IntPtr.Zero);
+                if (hr != 0) throw new Exception("render init failed 0x" + hr.ToString("X8"));
+                hr = lc.Initialize(0, 0x00020000, 3000000, 0, fmt, IntPtr.Zero);
+                if (hr != 0) throw new Exception("loopback init failed 0x" + hr.ToString("X8"));
+            }
+            finally { Marshal.FreeCoTaskMem(fmt); }
+
+            object o;
+            rc.GetService(ref IID_RenderClient, out o);
+            var render = o as IAudioRenderClient;
+            lc.GetService(ref IID_CaptureClient, out o);
+            var capture = o as IAudioCaptureClient;
+            if (render == null || capture == null) throw new Exception("cannot get stream services");
+
+            // signal: 250 ms silence, 500 ms f1, 150 ms silence, 500 ms f2, 250 ms silence
+            int sil = rate / 4, tone = rate / 2, gap = rate * 15 / 100, fade = rate / 100;
+            var sig = new float[sil + tone + gap + tone + sil];
+            FillTone(sig, sil, tone, f1, rate, AMP, fade);
+            FillTone(sig, sil + tone + gap, tone, f2, rate, AMP, fade);
+
+            int bufFrames;
+            rc.GetBufferSize(out bufFrames);
+            var cap = new List<float>(sig.Length + rate);
+            lc.Start();
+            rc.Start();
+            int pos = 0;
+            var sw = Stopwatch.StartNew();
+            long totalMs = (long)sig.Length * 1000 / rate;
+            while (sw.ElapsedMilliseconds < totalMs + 500 && sw.ElapsedMilliseconds < 10000)
+            {
+                if (pos < sig.Length)
+                {
+                    int pad;
+                    rc.GetCurrentPadding(out pad);
+                    int n = Math.Min(bufFrames - pad, sig.Length - pos);
+                    IntPtr p;
+                    if (n > 0 && render.GetBuffer(n, out p) == 0)
+                    {
+                        var tmp = new float[n * ch];
+                        for (int i = 0; i < n; i++) for (int c = 0; c < ch; c++) tmp[i * ch + c] = sig[pos + i];
+                        Marshal.Copy(tmp, 0, p, tmp.Length);
+                        render.ReleaseBuffer(n, 0);
+                        pos += n;
+                    }
+                }
+                int packet;
+                while (capture.GetNextPacketSize(out packet) == 0 && packet > 0)
+                {
+                    IntPtr d; int frames, flags; long a, b;
+                    if (capture.GetBuffer(out d, out frames, out flags, out a, out b) != 0) break;
+                    var tmp = new float[frames * ch];
+                    if ((flags & 2) == 0 && d != IntPtr.Zero) Marshal.Copy(d, tmp, 0, tmp.Length);
+                    for (int i = 0; i < frames; i++)
+                    {
+                        float s = 0;
+                        for (int c = 0; c < ch; c++) s += tmp[i * ch + c];
+                        cap.Add(s / ch);
+                    }
+                    capture.ReleaseBuffer(frames);
+                }
+                Thread.Sleep(5);
+            }
+            rc.Stop();
+            lc.Stop();
+
+            var arr = cap.ToArray();
+            int bgEnd = Math.Min(arr.Length, rate / 5);
+            var sb = new StringBuilder();
+            sb.Append("{\"t\":\"eqtest\",\"key\":").Append(devKey);
+            sb.Append(",\"f1\":").Append(F(f1)).Append(",\"f2\":").Append(F(f2));
+            sb.Append(",\"amp\":").Append(F(20 * Math.Log10(AMP)));
+            sb.Append(",\"l1\":").Append(F(MaxToneDb(arr, 0, arr.Length, rate, f1)));
+            sb.Append(",\"l2\":").Append(F(MaxToneDb(arr, 0, arr.Length, rate, f2)));
+            sb.Append(",\"b1\":").Append(F(MaxToneDb(arr, 0, bgEnd, rate, f1)));
+            sb.Append(",\"b2\":").Append(F(MaxToneDb(arr, 0, bgEnd, rate, f2)));
+            sb.Append(",\"samples\":").Append(arr.Length).Append(",\"rate\":").Append(rate).Append('}');
+            WriteLine(sb.ToString());
+        }
+
+        static void FillTone(float[] sig, int start, int len, double f, int rate, float amp, int fade)
+        {
+            for (int i = 0; i < len; i++)
+            {
+                double env = 1;
+                if (i < fade) env = (double)i / fade;
+                else if (i > len - fade) env = (double)(len - i) / fade;
+                sig[start + i] = (float)(amp * env * Math.Sin(2 * Math.PI * f * i / rate));
+            }
+        }
+
+        // Highest sine amplitude (dBFS) at frequency f over Hann-windowed Goertzel blocks.
+        static double MaxToneDb(float[] x, int from, int to, int rate, double f)
+        {
+            const int N = 4096, HOP = 1024;
+            double best = 1e-9;
+            double w = 2 * Math.PI * f / rate, coeff = 2 * Math.Cos(w);
+            for (int s = from; s + N <= to; s += HOP)
+            {
+                double q1 = 0, q2 = 0;
+                for (int i = 0; i < N; i++)
+                {
+                    double win = 0.5 - 0.5 * Math.Cos(2 * Math.PI * i / (N - 1));
+                    double q0 = coeff * q1 - q2 + x[s + i] * win;
+                    q2 = q1; q1 = q0;
+                }
+                double re = q1 - q2 * Math.Cos(w), im = q2 * Math.Sin(w);
+                double amp = 4 * Math.Sqrt(re * re + im * im) / N;
+                if (amp > best) best = amp;
+            }
+            return 20 * Math.Log10(best);
         }
 
         static string F(double v)

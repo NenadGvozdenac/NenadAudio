@@ -1,6 +1,6 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
-const CHANNELS = ['audio:state', 'audio:meters', 'audio:icon', 'audio:inv', 'audio:helper', 'eq:changed'];
+const CHANNELS = ['audio:state', 'audio:meters', 'audio:icon', 'audio:inv', 'audio:helper', 'audio:eqtest', 'eq:changed'];
 
 contextBridge.exposeInMainWorld('audio', {
   init: () => ipcRenderer.invoke('audio:init'),

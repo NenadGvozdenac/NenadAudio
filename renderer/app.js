@@ -101,25 +101,32 @@ function apoVendor(a) {
   return { vendor: a.name || a.clsid, cls: '' };
 }
 
-// Equalizer APO loaded in audiodg.exe? true / false / null (unknown without admin rights)
+// Is Equalizer APO really processing audio? true / false / null (not verified yet).
+// Source 1: modules loaded in audiodg.exe (needs admin). Source 2: the tone test (no admin).
 function eqLoaded() {
   const dg = S.state && S.state.audiodg;
-  if (!dg) return null;
-  return dg.some((m) => /equalizerapo/i.test(m));
+  if (dg) return dg.some((m) => /equalizerapo/i.test(m));
+  const t = S.eqTest;
+  if (t && t.verdict === 'active') return true;
+  if (t && t.verdict === 'inactive') return false;
+  return null;
 }
 
-// Ordered APO chain for a device. "ignored" marks single-APO entries that Windows most likely
-// skips because a composite (multi-APO) entry exists for the same slot.
+function eqVerifiedBy() {
+  if (S.state && S.state.audiodg) return 'audiodg';
+  if (S.eqTest && (S.eqTest.verdict === 'active' || S.eqTest.verdict === 'inactive')) return 'tone';
+  return null;
+}
+
+// Ordered APO chain for a device. "ignored" marks effects known not to run: audio enhancements are
+// off for the device, or Equalizer APO was verified as not loaded.
 function apoChain(d) {
-  const compositeSlots = new Set(d.apos.filter((a) => a.composite).map((a) => a.slot));
   const loaded = eqLoaded();
   return d.apos
     .map((a) => {
       const v = apoVendor(a);
-      let ignored = !a.composite && compositeSlots.has(a.slot);
-      if (v.cls === 'eq' && loaded === true) ignored = false;
+      let ignored = d.sysFxDisabled === 1;
       if (v.cls === 'eq' && loaded === false) ignored = true;
-      if (d.sysFxDisabled === 1) ignored = true;
       return { ...a, ...v, ignored };
     })
     .sort((x, y) => (SLOT_INFO[x.slot] || ['', 9])[1] - (SLOT_INFO[y.slot] || ['', 9])[1] || (x.composite ? 1 : 0) - (y.composite ? 1 : 0));
@@ -226,7 +233,7 @@ function volRow(kind, o) {
 function apoChips(d) {
   if (!d.apos.length) return '<span class="muted-text">No extra effects</span>';
   return apoChain(d)
-    .map((a) => `<span class="chip ${a.cls} ${a.ignored ? 'strike' : ''}" title="${esc(a.name || '')}\n${esc(a.dll || '')}${a.ignored ? '\nMost likely not applied' : ''}">${esc(a.vendor)} · ${a.slot}${a.composite ? '+' : ''}</span>`)
+    .map((a) => `<span class="chip ${a.cls} ${a.ignored ? 'strike' : ''}" title="${esc(a.name || '')}\n${esc(a.dll || '')}${a.ignored ? '\nNot applied' : ''}">${esc(a.vendor)} · ${a.slot}${a.composite ? '+' : ''}</span>`)
     .join('');
 }
 
@@ -422,7 +429,7 @@ function chainView(d) {
   const effective = chain.filter((a) => !a.ignored);
   const items = chain.map((a) => {
     const slot = SLOT_INFO[a.slot] ? SLOT_INFO[a.slot][0] : a.slot;
-    const why = !a.ignored ? '' : d.sysFxDisabled === 1 ? 'enhancements off' : a.cls === 'eq' && eqLoaded() === false ? 'not loaded' : 'likely ignored';
+    const why = !a.ignored ? (a.cls === 'eq' && eqLoaded() === true ? 'verified' : '') : d.sysFxDisabled === 1 ? 'enhancements off' : 'not loaded';
     return `<div class="apo-item ${a.cls} ${a.ignored ? 'ignored' : ''}" title="${esc(slot)}${a.composite ? ', composite slot' : ''}\n${esc(a.name || '')}\n${esc(a.dll || '')}">
       <span class="slot">${a.slot}${a.composite ? '+' : ''}</span><span class="nm">${esc(a.vendor)}</span>${why ? `<span class="why">${why}</span>` : ''}</div>`;
   });
@@ -441,23 +448,90 @@ function chainView(d) {
   return `<div class="chain">${nodes.join(link)}</div>`;
 }
 
+// Picks the frequencies where the EQ curve is highest and lowest, so the tone test has the
+// largest expected level difference.
+function eqTestPlan() {
+  if (!S.eq || !S.eq.filters.length) return null;
+  const r = window.eqResponse(S.eq, 400).filter((p) => p.f >= 60 && p.f <= 12000);
+  const hi = r.reduce((a, b) => (b.db > a.db ? b : a));
+  const lo = r.reduce((a, b) => (b.db < a.db ? b : a));
+  return { f1: Math.round(hi.f), e1: hi.db, f2: Math.round(lo.f), e2: lo.db, expected: hi.db - lo.db };
+}
+
+function runEqTest(devKey) {
+  const plan = eqTestPlan();
+  if (!plan || plan.expected < 6) {
+    S.eqTest = { devKey, verdict: 'flat' };
+  } else {
+    S.eqTest = { devKey, running: true, ...plan };
+    window.audio.cmd(`eqtest ${devKey} ${plan.f1} ${plan.f2}`);
+  }
+  render();
+}
+
+function onEqTestResult(m) {
+  const t = S.eqTest && S.eqTest.devKey === m.key ? S.eqTest : { devKey: m.key };
+  t.running = false;
+  if (m.error) {
+    t.verdict = 'error';
+    t.error = m.error;
+  } else {
+    Object.assign(t, m);
+    t.measured = m.l1 - m.l2;
+    const snr = Math.min(m.l1 - m.b1, m.l2 - m.b2);
+    if (snr < 10) t.verdict = 'noisy';
+    else if (Math.abs(t.measured - t.expected) <= 2) t.verdict = 'active';
+    else if (Math.abs(t.measured) <= 2) t.verdict = 'inactive';
+    else t.verdict = 'unclear';
+  }
+  S.eqTest = t;
+  render();
+}
+
+function testButton(d, label = 'Test with a tone') {
+  return `<button class="btn sm" data-action="eqtest" data-key="${d.key}" title="Plays a quiet 1.5 second test tone on this output and records it back to measure the EQ. No admin rights needed.">${icon('AudioWaveform', 13)} ${label}</button>`;
+}
+
+function eqTestNotice(d) {
+  const t = S.eqTest;
+  if (!t || t.devKey !== d.key) return null;
+  const db = (v) => (v > 0 ? '+' : '') + v.toFixed(1) + ' dB';
+  const numbers = t.measured != null
+    ? `Test tones at ${fmtHz(t.f1)} and ${fmtHz(t.f2)}: measured difference <b>${db(t.measured)}</b>, your EQ curve predicts <b>${db(t.expected)}</b>.`
+    : '';
+  switch (t.verdict) {
+    case undefined:
+      return `<div class="notice info">${icon('AudioWaveform', 16)}<div><b>Testing...</b> Playing a quiet test tone on ${esc(devTitle(d))} and recording it back.</div></div>`;
+    case 'active':
+      return `<div class="notice ok">${icon('ShieldCheck', 16)}<div><b>Verified: Equalizer APO is processing this output.</b> ${numbers}</div></div>`;
+    case 'inactive':
+      return `<div class="notice bad">${icon('TriangleAlert', 16)}<div><b>Equalizer APO is not processing this output.</b> ${numbers} Both tones came out at the same level, so the EQ has no effect. In the Device Selector, enable "Troubleshooting options", try a different install mode, then restart the computer.
+        <div><button class="btn sm" data-action="open" data-target="eq-configurator">${icon('ExternalLink', 13)} Open Device Selector</button> ${testButton(d, 'Test again')}</div></div></div>`;
+    case 'noisy':
+      return `<div class="notice">${icon('TriangleAlert', 16)}<div><b>Test unclear:</b> other audio was too loud at the test frequencies. Pause music or games for a moment and test again.<div>${testButton(d, 'Test again')}</div></div></div>`;
+    case 'flat':
+      return `<div class="notice">${icon('Info', 16)}<div>The EQ curve is almost flat, so a tone test cannot tell whether it is applied. Use the administrator check instead.</div></div>`;
+    case 'error':
+      return `<div class="notice bad">${icon('TriangleAlert', 16)}<div><b>Test failed:</b> ${esc(t.error)}<div>${testButton(d, 'Test again')}</div></div></div>`;
+    default:
+      return `<div class="notice">${icon('TriangleAlert', 16)}<div><b>Test unclear.</b> ${numbers} Other effects on this device (for example Realtek) may also change the level. Try again with no other audio playing.<div>${testButton(d, 'Test again')}</div></div></div>`;
+  }
+}
+
 function eqNotice(d) {
   const st = eqStatus();
   if (!st) return '';
   const mine = st.perDev.find((p) => p.d.key === d.key);
   if (!mine) return '';
-  if (st.loaded === true) {
-    return `<div class="notice ok">${icon('ShieldCheck', 16)}<div><b>Confirmed:</b> EqualizerAPO.dll is loaded in the Windows audio engine (audiodg.exe), so your EQ is being applied.</div></div>`;
-  }
-  if (st.loaded === false) {
-    return `<div class="notice bad">${icon('TriangleAlert', 16)}<div><b>Equalizer APO is not loaded</b> in the audio engine even though it is registered on this device, so the EQ currently has no effect on the sound. In the Configurator (Device Selector), enable "Troubleshooting options", try a different install mode, then restart the computer.
+  if (eqVerifiedBy() === 'audiodg') {
+    if (st.loaded) return `<div class="notice ok">${icon('ShieldCheck', 16)}<div><b>Confirmed:</b> EqualizerAPO.dll is loaded in the Windows audio engine (audiodg.exe), so your EQ is being applied.</div></div>`;
+    return `<div class="notice bad">${icon('TriangleAlert', 16)}<div><b>Equalizer APO is not loaded</b> in the audio engine even though it is registered on this device, so the EQ currently has no effect on the sound. In the Device Selector, enable "Troubleshooting options", try a different install mode, then restart the computer.
       <div><button class="btn sm" data-action="open" data-target="eq-configurator">${icon('ExternalLink', 13)} Open Device Selector</button></div></div></div>`;
   }
-  if (mine.ignored) {
-    return `<div class="notice">${icon('TriangleAlert', 16)}<div><b>Equalizer APO might not be applied.</b> It is registered in the single APO slots (${mine.slots.join(', ')}), while the Realtek driver uses composite slots, which Windows then uses instead of the single ones. A reliable check needs administrator rights (reading the modules loaded in audiodg.exe).
-      <div><button class="btn sm" data-action="admin">${icon('Shield', 13)} Check as administrator</button></div></div></div>`;
-  }
-  return `<div class="notice info">${icon('Info', 16)}<div>Equalizer APO is registered on this output. To confirm it is actually loaded, run the app as administrator.</div></div>`;
+  const tested = eqTestNotice(d);
+  if (tested) return tested;
+  return `<div class="notice info">${icon('Info', 16)}<div><b>Equalizer APO is registered on this output, but not verified yet.</b> The tone test plays a quiet 1.5 second tone and records the output back to check that the EQ curve is really applied. No administrator rights needed.
+    <div>${testButton(d)} <button class="btn sm" data-action="admin">${icon('Shield', 13)} Check as administrator</button></div></div></div>`;
 }
 
 function viewOverview() {
@@ -665,9 +739,10 @@ function eqCard() {
   const chips = [];
   st.perDev.forEach((p) => chips.push(`<span class="chip ${p.ignored ? 'warn' : 'eq'}">${icon(ffIcon(p.d), 12)} ${esc(devTitle(p.d))} · ${esc(p.d.iface || '')}${p.d.state !== 1 ? ' (inactive)' : ''}</span>`));
   if (!st.perDev.length) chips.push(`<span class="chip warn">${icon('TriangleAlert', 12)} Not installed on any device</span>`);
-  if (st.loaded === true) chips.push(`<span class="chip ok">${icon('ShieldCheck', 12)} Loaded in audio engine</span>`);
-  else if (st.loaded === false) chips.push(`<span class="chip bad">${icon('TriangleAlert', 12)} Not loaded in audio engine</span>`);
-  else chips.push(`<span class="chip">${icon('Shield', 12)} Loading not verified</span>`);
+  if (st.loaded === true && eqVerifiedBy() === 'audiodg') chips.push(`<span class="chip ok">${icon('ShieldCheck', 12)} Loaded in audio engine</span>`);
+  else if (st.loaded === true) chips.push(`<span class="chip ok">${icon('AudioWaveform', 12)} Verified by tone test</span>`);
+  else if (st.loaded === false) chips.push(`<span class="chip bad">${icon('TriangleAlert', 12)} Not applied</span>`);
+  else chips.push(`<span class="chip">${icon('Shield', 12)} Not verified yet</span>`);
   if (eq) {
     const pre = eq.preamps.reduce((a, p) => a + p.gain, 0);
     const n = eq.filters.filter((f) => f.on).length;
@@ -762,7 +837,7 @@ function viewSoftware() {
     ${eqCard()}
     <div class="section-title">Effects (APO) per device</div>
     <div class="inactive-list">${devRows}</div>
-    <div class="notice info" style="margin-top:10px">${icon('Info', 16)}<div>APOs (Audio Processing Objects) are effects Windows loads into the audio engine for each device. <b>SFX</b> is applied per stream, <b>MFX</b> per mode, <b>EFX</b> to the whole device after mixing. A <b>+</b> marks a composite (multi-APO) slot. Struck-through effects are most likely not applied.</div></div>
+    <div class="notice info" style="margin-top:10px">${icon('Info', 16)}<div>APOs (Audio Processing Objects) are effects Windows loads into the audio engine for each device. <b>SFX</b> is applied per stream, <b>MFX</b> per mode, <b>EFX</b> to the whole device after mixing. A <b>+</b> marks a composite (multi-APO) slot. Struck-through effects are not applied.</div></div>
     <div class="section-title">Audio software found</div>
     ${soft.length ? `<div class="grid soft">${soft.map(softCard).join('')}</div>` : '<div class="empty">Scanning installed programs...</div>'}`;
 }
@@ -783,7 +858,7 @@ function signature() {
   const devs = st.devices.map((d) => [d.key, d.state, d.name, d.apos.length, d.sysFxDisabled, d.monitoring, d.rate, d.bits, d.mute, d.flow === 'capture' && d.volume < 0.25].join(':')).join('|');
   const sess = st.sessions.map((s) => [s.key, s.devKey, s.state, s.pid, S.icons[s.path] ? 1 : 0].join(':')).join('|');
   const extra = S.view === 'software' ? ((st.procs || []).length + ':' + (S.inv ? S.inv.programs.length + ':' + S.inv.appx.length : 0)) : '';
-  return [S.view, devs, sess, JSON.stringify(st.defaults), st.admin, st.inputMonitor, JSON.stringify(st.audiodg), S.eq ? S.eq.files.map((f) => f.modified).join() + S.eq.filters.length : '', S.showInactiveApps, extra].join('#');
+  return [S.view, devs, sess, JSON.stringify(st.defaults), st.admin, st.inputMonitor, JSON.stringify(st.audiodg), S.eq ? S.eq.files.map((f) => f.modified).join() + S.eq.filters.length : '', S.showInactiveApps, extra, S.eqTest ? (S.eqTest.verdict || 'running') + S.eqTest.devKey : ''].join('#');
 }
 
 function isDragging() {
@@ -827,7 +902,7 @@ function renderChrome() {
   $('#side-status').innerHTML = `
     <div class="row">${icon('Activity', 14)}<span>Audio service: ${S.helper ? '<span class="ok-text">connected</span>' : '<span class="warn-text">restarting</span>'}</span></div>
     <div class="row">${icon('Shield', 14)}<span>Rights: ${admin ? '<span class="ok-text">administrator</span>' : 'standard user'}</span></div>
-    ${S.state && S.state.eqapo ? `<div class="row">${icon('AudioWaveform', 14)}<span>Equalizer APO: ${loaded === true ? '<span class="ok-text">loaded</span>' : loaded === false ? '<span class="warn-text">not loaded</span>' : 'not verified'}</span></div>` : ''}
+    ${S.state && S.state.eqapo ? `<div class="row">${icon('AudioWaveform', 14)}<span>Equalizer APO: ${loaded === true ? '<span class="ok-text">active</span>' : loaded === false ? '<span class="warn-text">not applied</span>' : 'not verified'}</span></div>` : ''}
     ${S.state && !admin ? `<button class="btn sm" data-action="admin" style="justify-content:center">${icon('Shield', 13)} Run as administrator</button>` : ''}`;
 }
 
@@ -985,6 +1060,8 @@ function bindEvents() {
       if (!ok) b.animate([{ transform: 'translateX(-3px)' }, { transform: 'translateX(3px)' }, { transform: 'none' }], { duration: 200 });
     } else if (a === 'admin') {
       window.audio.relaunchAsAdmin();
+    } else if (a === 'eqtest') {
+      runEqTest(+b.dataset.key);
     } else if (a === 'default') {
       b.classList.add('pending');
       window.audio.cmd(`default ${b.dataset.role} ${b.dataset.id}`);
@@ -1075,6 +1152,7 @@ async function init() {
     S.helper = h.running;
     renderChrome();
   });
+  window.audio.on('audio:eqtest', onEqTestResult);
   window.audio.on('eq:changed', (eq) => {
     S.eq = eq;
     render();

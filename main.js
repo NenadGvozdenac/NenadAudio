@@ -77,6 +77,9 @@ function startHelper() {
         lastInv = msg;
         send('audio:inv', msg);
         break;
+      case 'eqtest':
+        send('audio:eqtest', msg);
+        break;
       case 'error':
         console.warn('[helper]', msg.msg);
         break;
@@ -91,7 +94,7 @@ function startHelper() {
   });
 }
 
-const CMD_RE = /^(refresh|inputmon [01]|default (all|console|comm) \{[0-9.]+\}\.\{[0-9a-fA-F-]+\}|(vol|svol) \d+ [0-9.]+|(mute|smute) \d+ [01])$/;
+const CMD_RE = /^(refresh|inputmon [01]|default (all|console|comm) \{[0-9.]+\}\.\{[0-9a-fA-F-]+\}|(vol|svol) \d+ [0-9.]+|(mute|smute) \d+ [01]|eqtest \d+ [0-9.]+ [0-9.]+)$/;
 
 function helperCmd(command) {
   if (!CMD_RE.test(command)) return;
@@ -213,6 +216,11 @@ async function captureViews(dir) {
       await wait(600);
       fs.writeFileSync(path.join(dir, `${view}-bottom.png`), (await win.webContents.capturePage()).toPNG());
     }
+  }
+  if (process.env.NENAD_SHOTS_EQTEST) {
+    await win.webContents.executeJavaScript(`go('software'); runEqTest(defaultDev('render').key)`);
+    await wait(5000);
+    fs.writeFileSync(path.join(dir, 'eqtest.png'), (await win.webContents.capturePage()).toPNG());
   }
   app.quit();
 }
