@@ -1117,6 +1117,8 @@ function render(force = false) {
     const scroll = main.scrollTop;
     const openDetails = $$('details', main).map((d) => d.open);
     main.innerHTML = `<div class="${force ? 'fade-in' : ''}">${VIEWS[S.view]()}</div>`;
+    // Batteries with up to four devices fills the window as a 2 x 2 grid instead of scrolling.
+    main.classList.toggle('fit', S.view === 'batteries' && peripherals().length <= 4);
     $$('details', main).forEach((d, i) => { if (openDetails[i]) d.open = true; });
     main.scrollTop = force ? 0 : scroll;
     S.sig = sig;

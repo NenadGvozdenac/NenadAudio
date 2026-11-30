@@ -558,3 +558,19 @@ details[open] .chev { transform: rotate(90deg); }
 .bat-card .stage-title h2 { font-size: 24px; }
 .bat-card .bat-main { justify-content: center; padding: 0; }
 .bat-card .bat-note { text-align: center; }
+
+/* Batteries fills the window: 2 x 2 grid, illustrations scale with the available height */
+.main.fit { overflow: hidden; padding-bottom: 24px; }
+.main.fit > div { height: 100%; display: flex; flex-direction: column; }
+.main.fit .page-head { margin-bottom: 16px; flex: none; }
+.main.fit .grid.bats { flex: 1; min-height: 0; grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.main.fit .bat-card { min-height: 0; padding: 16px 22px 18px; gap: 10px; overflow: hidden; }
+.main.fit .bat-art { height: auto; flex: 1 1 0; min-height: 70px; }
+.main.fit .bat-art .dev-art { top: 10px; height: calc(100% - 20px); }
+.main.fit .bat-card .stage-title h2 { font-size: 19px; }
+.main.fit .bat-main { gap: 16px; }
+.main.fit .battery-art { width: 96px; }
+.main.fit .bat-pct { font-size: 34px; }
+.main.fit .bat-pct small { font-size: 16px; }
+.main.fit .bat-note { font-size: 12px; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.main.fit .bat-card .chips.center { min-height: 24px; }
