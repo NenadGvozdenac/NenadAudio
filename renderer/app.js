@@ -866,7 +866,7 @@ function peripherals() {
   if (g && g.devices) {
     for (const d of g.devices) {
       if (!d.hasBattery) continue;
-      list.push({ key: 'g:' + d.id, name: d.name, kind: periphType(d.name, d.type), pct: d.percentage, charging: d.charging, full: d.fullyCharged, critical: d.critical, hours: d.hoursLeft, source: 'Logitech G HUB' });
+      list.push({ key: 'g:' + d.id, name: d.name, kind: periphType(d.name, d.type), pct: d.percentage, charging: d.charging, full: d.fullyCharged, critical: d.critical, hours: d.hoursLeft, source: '2.4 GHz' });
     }
   }
   const bt = S.bt;
