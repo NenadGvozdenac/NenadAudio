@@ -66,5 +66,5 @@ process.on('SIGINT', () => {
   process.exit(0);
 });
 
-console.log('[dev] starting NenadAudio in development mode (F12 = DevTools, Ctrl+R = reload)');
+console.log('[dev] starting Nenad Utility in development mode (F12 = DevTools, Ctrl+R = reload)');
 if (prepare()) start();

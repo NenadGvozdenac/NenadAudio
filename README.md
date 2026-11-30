@@ -1,6 +1,6 @@
-# NenadAudio
+# Nenad Utility
 
-A Windows desktop app (Electron) that shows, live, what is happening with audio on the computer.
+A Windows desktop utility (Electron) that shows, live, what is happening with audio on the computer and the battery level of wireless devices.
 
 ## Features
 
@@ -12,6 +12,8 @@ A Windows desktop app (Electron) that shows, live, what is happening with audio 
   - Equalizer APO: which devices it is installed on, whether it is actually loaded in `audiodg.exe` (needs administrator rights), preamp, filter table and a frequency response chart computed from `config.txt`. The chart updates as soon as the configuration changes.
   - APO effects per device (Realtek, Windows, Dolby, Nahimic...), with a warning when a composite slot most likely overrides a single one.
   - Detected audio software (Realtek Audio Console, NVIDIA, Logitech G HUB, Discord, Corsair, Voicemeeter...): installed or running, and which output or input it currently has audio on.
+
+- **Batteries**: battery level of wireless devices. Logitech devices through the local G HUB service (level, charging, time left), Bluetooth devices (keyboards, phones, headsets) through Windows. Keychron keyboards on the Keychron Link 2.4 GHz receiver do not report their battery with stock firmware; pair them over Bluetooth instead.
 
 ## How it works
 
@@ -27,7 +29,7 @@ Requires Windows 10/11 x64 and Node.js 20 or newer.
 npm install
 npm run dev        # development mode, see below
 npm start          # compiles the helper, copies icons and starts the app
-npm run dist           # builds the installer dist/NenadAudio-Setup-<version>.exe
+npm run dist           # builds the installer dist/NenadUtility-Setup-<version>.exe
 npm run dist:portable  # builds a single portable exe instead
 ```
 

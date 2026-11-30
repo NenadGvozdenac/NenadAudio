@@ -49,7 +49,7 @@ const FF = {
 const allDevices = () => (S.state ? S.state.devices : []);
 const devices = (flow, onlyActive = true) => allDevices().filter((d) => d.flow === flow && (!onlyActive || d.state === 1));
 const devByKey = (key) => allDevices().find((d) => d.key === key);
-// Hide the metering streams of NenadAudio's own helper (also from other running copies of the app).
+// Hide the metering streams of Nenad Utility's own helper (also from other running copies of the app).
 const sessions = () => (S.state ? S.state.sessions.filter((s) => !/^AudioHelper$/i.test(s.proc || '')) : []);
 const sessByKey = (key) => sessions().find((s) => s.key === key);
 const isDefault = (d, role = 'console') => !!S.state && S.state.defaults[`${d.flow}.${role}`] === d.id;
@@ -617,7 +617,7 @@ function viewDevices(flow) {
         <button class="btn" data-action="open" data-target="${isOut ? 'mmsys' : 'mmsys-rec'}">${icon('ExternalLink', 15)} Sound control panel</button>
       </div>
     </div>
-    ${!isOut && monitor ? `<div class="notice info" style="margin:0 0 18px">${icon('Info', 16)}<div>While metering is on, Windows shows that NenadAudio is using the microphone. No audio is recorded or saved; it is only used to display the level.</div></div>` : ''}
+    ${!isOut && monitor ? `<div class="notice info" style="margin:0 0 18px">${icon('Info', 16)}<div>While metering is on, Windows shows that Nenad Utility is using the microphone. No audio is recorded or saved; it is only used to display the level.</div></div>` : ''}
     ${list.length ? `<div class="grid two">${list.map(deviceCard).join('')}</div>` : `<div class="empty">No active ${isOut ? 'outputs' : 'inputs'}</div>`}
     ${inactiveList(flow)}`;
 }

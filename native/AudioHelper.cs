@@ -1,4 +1,4 @@
-// NenadAudio helper: reads Windows Core Audio state and streams it as JSON lines on stdout.
+// Nenad Utility helper: reads Windows Core Audio state and streams it as JSON lines on stdout.
 // Written for the C# 5 compiler that ships with .NET Framework (csc.exe), so no newer syntax.
 using System;
 using System.Collections.Concurrent;
@@ -14,7 +14,7 @@ using System.Text;
 using System.Threading;
 using Microsoft.Win32;
 
-namespace NenadAudio
+namespace NenadUtility
 {
     [StructLayout(LayoutKind.Sequential)]
     struct PROPERTYKEY

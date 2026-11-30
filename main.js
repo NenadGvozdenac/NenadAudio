@@ -308,7 +308,7 @@ function createWindow() {
     center: true,
     show: false,
     backgroundColor: '#0a0c11',
-    title: DEV ? 'NenadAudio (dev)' : 'NenadAudio',
+    title: DEV ? 'Nenad Utility (dev)' : 'Nenad Utility',
     icon: path.join(__dirname, 'build', 'icon.png'),
     titleBarStyle: 'hidden',
     titleBarOverlay: { color: '#0a0c11', symbolColor: '#9aa4b2', height: 44 },
@@ -356,7 +356,7 @@ async function captureViews(dir) {
 // Screenshot runs use their own profile so they work while the normal app is open.
 if (process.env.NENAD_SHOTS) app.setPath('userData', path.join(process.env.NENAD_SHOTS, 'profile'));
 // The dev build gets its own profile so it can run next to the installed app.
-else if (DEV) app.setPath('userData', path.join(app.getPath('appData'), 'NenadAudio-dev'));
+else if (DEV) app.setPath('userData', path.join(app.getPath('appData'), 'NenadUtility-dev'));
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();
