@@ -871,7 +871,12 @@ function peripherals() {
   }
   const bt = S.bt;
   if (bt && bt.devices) {
-    for (const d of bt.devices) list.push({ key: 'b:' + d.id, name: cleanBtName(d.name), kind: periphType(d.name), pct: d.battery, source: 'Bluetooth' });
+    for (const d of bt.devices) {
+      list.push({
+        key: 'b:' + d.id, name: cleanBtName(d.name), kind: periphType(d.name), pct: d.battery,
+        charging: !!d.charging, full: !!d.full, source: d.via === 'usb' ? 'USB' : 'Bluetooth',
+      });
+    }
   }
   if (bt && bt.keychronLink && !list.some((p) => /keychron/i.test(p.name))) {
     list.push({
@@ -1035,6 +1040,7 @@ const DEVICE_PHOTOS = [
   { match: /G502 X PLUS/i, src: 'assets/devices/logitech-g502-x-plus.png' },
   { match: /Keychron V1 Max/i, src: 'assets/devices/keychron-v1-max.png' },
   { match: /Galaxy S25 Ultra/i, src: 'assets/devices/samsung-galaxy-s25-ultra.png' },
+  { match: /DualSense/i, src: 'assets/devices/sony-dualsense.png' },
 ];
 
 function deviceVisual(p) {

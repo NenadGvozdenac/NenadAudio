@@ -13,9 +13,9 @@ A Windows desktop utility (Electron) that shows, live, what is happening with au
   - APO effects per device (Realtek, Windows, Dolby, Nahimic...), with a warning when a composite slot most likely overrides a single one.
   - Detected audio software (Realtek Audio Console, NVIDIA, Logitech G HUB, Discord, Corsair, Voicemeeter...): installed or running, and which output or input it currently has audio on.
 
-- **Batteries**: battery level of wireless devices. Logitech devices through the local G HUB service (level, charging, time left), Bluetooth devices (keyboards, phones, headsets) through Windows. Keychron keyboards on the Keychron Link 2.4 GHz receiver do not report their battery with stock firmware; pair them over Bluetooth instead.
+- **Batteries**: battery level of wireless devices. Logitech devices through the local G HUB service (level, charging, time left), Bluetooth devices (keyboards, phones, headsets) through Windows, and PlayStation DualSense controllers (Bluetooth or USB) read directly from their HID reports, since Windows does not record their battery. Keychron keyboards on the Keychron Link 2.4 GHz receiver do not report their battery with stock firmware; pair them over Bluetooth instead.
 
-The product photos in `renderer/assets/devices` are official images from Logitech, Keychron and Samsung, used here for personal use only. They belong to their makers; do not redistribute them if this repository is ever made public.
+The product photos in `renderer/assets/devices` are official images from Logitech, Keychron, Samsung and Sony, used here for personal use only. They belong to their makers; do not redistribute them if this repository is ever made public.
 
 ## How it works
 

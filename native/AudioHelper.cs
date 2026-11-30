@@ -323,9 +323,17 @@ namespace NenadUtility
                     try { EmitInventory(); } catch (Exception ex) { EmitError("inv: " + ex.Message); }
                     lastInv = now;
                 }
-                if (now - lastBt >= 30000)
+                if (now - lastBt >= 30000 && !BatteryScanRunning)
                 {
-                    try { EmitBatteries(); } catch (Exception ex) { EmitError("bt: " + ex.Message); }
+                    // runs on its own thread: reading game controllers can take a second
+                    BatteryScanRunning = true;
+                    var bt = new Thread(() =>
+                    {
+                        try { EmitBatteries(); } catch (Exception ex) { EmitError("bt: " + ex.Message); }
+                        finally { BatteryScanRunning = false; }
+                    });
+                    bt.IsBackground = true;
+                    bt.Start();
                     lastBt = now;
                 }
                 try { EmitMeters(); } catch (Exception ex) { EmitError("meters: " + ex.Message); }
@@ -1096,10 +1104,134 @@ namespace NenadUtility
                 }
             }
             finally { SetupDiDestroyDeviceInfoList(set); }
+            try
+            {
+                foreach (var ds in ReadDualSense())
+                {
+                    if (!first) sb.Append(',');
+                    first = false;
+                    sb.Append("{\"name\":"); JStr(sb, ds[0]);
+                    sb.Append(",\"battery\":").Append(ds[1]);
+                    sb.Append(",\"charging\":").Append(ds[2] == "1" ? "true" : "false");
+                    sb.Append(",\"full\":").Append(ds[3] == "1" ? "true" : "false");
+                    sb.Append(",\"via\":\"").Append(ds[4]).Append('"');
+                    sb.Append(",\"id\":\"dualsense-").Append(ds[4]).Append('"');
+                    sb.Append('}');
+                }
+            }
+            catch { }
             sb.Append("],\"keychronLink\":").Append(keychronLink ? "true" : "false").Append('}');
             WriteLine(sb.ToString());
         }
 
+        // ------------------------------------------------------------ DualSense (PS5) controllers
+        // Windows does not store their battery level; the controller reports it in its HID input
+        // report (status byte: low nibble = level 0..10, high nibble = 0 discharging / 1 charging / 2 full).
+
+        [StructLayout(LayoutKind.Sequential)]
+        struct SP_DEVICE_INTERFACE_DATA { public int cbSize; public Guid InterfaceClassGuid; public int Flags; public IntPtr Reserved; }
+
+        [DllImport("hid.dll")] static extern void HidD_GetHidGuid(out Guid guid);
+        [DllImport("hid.dll", SetLastError = true)] static extern bool HidD_GetFeature(Microsoft.Win32.SafeHandles.SafeFileHandle h, byte[] buf, int len);
+        [DllImport("hid.dll", CharSet = CharSet.Unicode)] static extern bool HidD_GetProductString(Microsoft.Win32.SafeHandles.SafeFileHandle h, StringBuilder sb, int len);
+        [DllImport("setupapi.dll", SetLastError = true)]
+        static extern IntPtr SetupDiGetClassDevs(ref Guid classGuid, IntPtr enumerator, IntPtr hwnd, int flags);
+        [DllImport("setupapi.dll", SetLastError = true)]
+        static extern bool SetupDiEnumDeviceInterfaces(IntPtr set, IntPtr info, ref Guid guid, int index, ref SP_DEVICE_INTERFACE_DATA data);
+        [DllImport("setupapi.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        static extern bool SetupDiGetDeviceInterfaceDetail(IntPtr set, ref SP_DEVICE_INTERFACE_DATA data, IntPtr detail, int size, out int required, IntPtr info);
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        static extern Microsoft.Win32.SafeHandles.SafeFileHandle CreateFile(string name, uint access, uint share, IntPtr sec, uint disposition, uint flags, IntPtr template);
+
+        static List<string> HidPaths(Func<string, bool> filter)
+        {
+            var list = new List<string>();
+            Guid g;
+            HidD_GetHidGuid(out g);
+            IntPtr set = SetupDiGetClassDevs(ref g, IntPtr.Zero, IntPtr.Zero, 0x12); // PRESENT | DEVICEINTERFACE
+            if (set == IntPtr.Zero || set == new IntPtr(-1)) return list;
+            try
+            {
+                for (int i = 0; ; i++)
+                {
+                    var d = new SP_DEVICE_INTERFACE_DATA();
+                    d.cbSize = Marshal.SizeOf(typeof(SP_DEVICE_INTERFACE_DATA));
+                    if (!SetupDiEnumDeviceInterfaces(set, IntPtr.Zero, ref g, i, ref d)) break;
+                    int req;
+                    SetupDiGetDeviceInterfaceDetail(set, ref d, IntPtr.Zero, 0, out req, IntPtr.Zero);
+                    if (req <= 0) continue;
+                    IntPtr buf = Marshal.AllocHGlobal(req);
+                    try
+                    {
+                        Marshal.WriteInt32(buf, 8); // cbSize of SP_DEVICE_INTERFACE_DETAIL_DATA_W on x64
+                        if (SetupDiGetDeviceInterfaceDetail(set, ref d, buf, req, out req, IntPtr.Zero))
+                        {
+                            string path = Marshal.PtrToStringUni(new IntPtr(buf.ToInt64() + 4));
+                            if (filter(path.ToLowerInvariant())) list.Add(path);
+                        }
+                    }
+                    finally { Marshal.FreeHGlobal(buf); }
+                }
+            }
+            finally { SetupDiDestroyDeviceInfoList(set); }
+            return list;
+        }
+
+        static bool IsDualSense(string p)
+        {
+            bool sony = p.Contains("vid_054c") || p.Contains("vid&0002054c");
+            return sony && (p.Contains("pid_0ce6") || p.Contains("pid&0ce6") || p.Contains("pid_0df2") || p.Contains("pid&0df2"));
+        }
+
+        static byte[] ReadReport(FileStream fs, int len, int timeoutMs)
+        {
+            var buf = new byte[len];
+            try
+            {
+                var task = fs.ReadAsync(buf, 0, len);
+                if (!task.Wait(timeoutMs)) return null;
+                return task.Result > 0 ? buf : null;
+            }
+            catch { return null; }
+        }
+
+        // Returns "name|percent|charging|full" entries for connected DualSense controllers.
+        static List<string[]> ReadDualSense()
+        {
+            var result = new List<string[]>();
+            foreach (string path in HidPaths(IsDualSense))
+            {
+                bool bt = path.ToLowerInvariant().Contains("00001124");
+                using (var h = CreateFile(path, 0xC0000000, 3, IntPtr.Zero, 3, 0x40000000, IntPtr.Zero))
+                {
+                    if (h.IsInvalid) continue;
+                    var sb = new StringBuilder(128);
+                    HidD_GetProductString(h, sb, 256);
+                    string name = sb.Length > 0 ? sb.ToString() : "DualSense Wireless Controller";
+                    using (var fs = new FileStream(h, FileAccess.Read, 78, true))
+                    {
+                        byte[] r = ReadReport(fs, bt ? 78 : 64, 1500);
+                        if (r != null && bt && r[0] == 0x01)
+                        {
+                            // simple Bluetooth mode: reading calibration switches it to full reports
+                            var f = new byte[41];
+                            f[0] = 0x05;
+                            HidD_GetFeature(h, f, f.Length);
+                            for (int i = 0; i < 5 && r != null && r[0] != 0x31; i++) r = ReadReport(fs, 78, 1000);
+                        }
+                        if (r == null) continue;
+                        int idx = r[0] == 0x31 ? 54 : (r[0] == 0x01 && !bt ? 53 : -1);
+                        if (idx < 0 || idx >= r.Length) continue;
+                        int level = r[idx] & 0x0F, state = (r[idx] >> 4) & 0x0F;
+                        int pct = state == 2 ? 100 : Math.Min(100, level * 10 + 5);
+                        result.Add(new[] { name, pct.ToString(), state == 1 ? "1" : "0", state == 2 ? "1" : "0", bt ? "bt" : "usb" });
+                    }
+                }
+            }
+            return result;
+        }
+
+        static volatile bool BatteryScanRunning;
         static readonly object OutLock = new object();
 
         static void WriteLine(string s)
