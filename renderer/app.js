@@ -1029,6 +1029,20 @@ function deviceArt(kind) {
 
 const KIND_LABEL = { mouse: 'Mouse', keyboard: 'Keyboard', phone: 'Phone', headset: 'Headset', controller: 'Controller', device: 'Device' };
 
+// Official product photos for known devices (transparent PNGs in renderer/assets/devices).
+// Devices without a photo fall back to the drawn illustration.
+const DEVICE_PHOTOS = [
+  { match: /G502 X PLUS/i, src: 'assets/devices/logitech-g502-x-plus.png' },
+  { match: /Keychron V1 Max/i, src: 'assets/devices/keychron-v1-max.png' },
+  { match: /Galaxy S25 Ultra/i, src: 'assets/devices/samsung-galaxy-s25-ultra.png' },
+];
+
+function deviceVisual(p) {
+  const photo = DEVICE_PHOTOS.find((d) => d.match.test(p.name));
+  if (!photo) return deviceArt(p.kind);
+  return `<div class="dev-photo-glow"></div><img class="dev-photo ${p.kind}" src="${photo.src}" alt="${esc(p.name)}" draggable="false">`;
+}
+
 function batteryCard(p) {
   const status = [];
   if (p.pct != null) {
@@ -1045,7 +1059,7 @@ function batteryCard(p) {
       <div class="eyebrow">${icon(PERIPH_ICON[p.kind] || 'Bluetooth', 12)} ${KIND_LABEL[p.kind] || 'Device'}</div>
       <span class="chip">${esc(p.source)}</span>
     </div>
-    <div class="stage-art bat-art">${deviceArt(p.kind)}</div>
+    <div class="stage-art bat-art">${deviceVisual(p)}</div>
     <div class="stage-title"><h2>${esc(p.name)}</h2></div>
     <div class="bat-main">
       ${batterySvg(p.pct, p.charging)}

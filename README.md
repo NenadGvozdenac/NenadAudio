@@ -15,6 +15,8 @@ A Windows desktop utility (Electron) that shows, live, what is happening with au
 
 - **Batteries**: battery level of wireless devices. Logitech devices through the local G HUB service (level, charging, time left), Bluetooth devices (keyboards, phones, headsets) through Windows. Keychron keyboards on the Keychron Link 2.4 GHz receiver do not report their battery with stock firmware; pair them over Bluetooth instead.
 
+The product photos in `renderer/assets/devices` are official images from Logitech, Keychron and Samsung, used here for personal use only. They belong to their makers; do not redistribute them if this repository is ever made public.
+
 ## How it works
 
 Electron cannot read Windows Core Audio by itself, so the app ships a small C# program (`native/AudioHelper.cs`). It uses `IMMDeviceEnumerator`, `IAudioMeterInformation`, `IAudioSessionManager2` and the registry (MMDevices FxProperties, Equalizer APO), and streams state as JSON lines over stdout. It is compiled with the `csc.exe` that ships with Windows (.NET Framework 4), so no .NET SDK is needed.
