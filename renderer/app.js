@@ -1217,12 +1217,10 @@ function renderChrome() {
   $('#side-batteries').style.display = bats.some((b) => b.pct != null) ? '' : 'none';
   $('#count-software').textContent = S.inv ? detectSoftware().filter((x) => x.installed).length + (S.state && S.state.eqapo ? 1 : 0) : '';
 
-  const admin = S.state && S.state.admin;
-  const loaded = eqLoaded();
-  $('#side-status').innerHTML = `
-    <div class="row">${icon('Activity', 14)}<span>Audio service: ${S.helper ? '<span class="ok-text">connected</span>' : '<span class="warn-text">restarting</span>'}</span></div>
-    ${S.state && S.state.eqapo ? `<div class="row">${icon('AudioWaveform', 14)}<span>Equalizer APO: ${loaded === true ? '<span class="ok-text">active</span>' : loaded === false ? '<span class="warn-text">not applied</span>' : 'not verified'}</span></div>` : ''}
-    ${S.state && !admin ? `<button class="btn sm" data-action="admin" style="justify-content:center">${icon('Shield', 13)} Run as administrator</button>` : ''}`;
+  const showAdmin = !!S.state && !S.state.admin;
+  const status = $('#side-status');
+  status.innerHTML = showAdmin ? `<button class="btn sm" data-action="admin" style="justify-content:center">${icon('Shield', 13)} Run as administrator</button>` : '';
+  status.style.display = showAdmin ? '' : 'none';
 }
 
 // Updates values that change often without rebuilding the DOM.
