@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, shell, screen } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, screen, Tray, Menu, nativeImage } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const readline = require('readline');
@@ -18,7 +18,7 @@ let eqDebounce = null;
 // ------------------------------------------------------------------ settings
 
 const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
-let settings = { inputMonitor: false };
+let settings = { inputMonitor: false, tray: false, startHidden: false };
 
 function loadSettings() {
   try {
@@ -82,7 +82,10 @@ function startHelper() {
         break;
       case 'bt':
         lastBt = msg;
+        for (const d of msg.devices || []) recordBattery('b:' + d.id, d.battery, !!d.charging);
         send('periph:bt', msg);
+        send('periph:estimates', batteryEstimates());
+        if (tray) tray.setToolTip(trayTooltip());
         break;
       case 'error':
         console.warn('[helper]', msg.msg);
@@ -110,11 +113,100 @@ function helperCmd(command) {
 // Logitech wireless devices is read from there; nothing is changed on the devices.
 
 let lastBt = null;
+
+// ------------------------------------------------------------------ battery time-left estimates
+// Only Logitech G HUB reports time left. For other devices the app learns the discharge rate:
+// it keeps (time, percent) samples of the current discharge session per device, persisted in
+// userData so the estimate survives restarts, and fits a line through them.
+
+const MIN_SPAN_H = 0.5; // need at least 30 minutes of data
+const MIN_DROP = 2; // and at least a 2 % drop
+let batteryHistory = null;
+let historySaveTimer = null;
+
+const historyFile = () => path.join(app.getPath('userData'), 'battery-history.json');
+
+function loadHistory() {
+  if (batteryHistory) return;
+  try {
+    batteryHistory = JSON.parse(fs.readFileSync(historyFile(), 'utf8'));
+  } catch {
+    batteryHistory = {};
+  }
+}
+
+function saveHistorySoon() {
+  if (historySaveTimer) return;
+  historySaveTimer = setTimeout(() => {
+    historySaveTimer = null;
+    try {
+      fs.mkdirSync(path.dirname(historyFile()), { recursive: true });
+      fs.writeFileSync(historyFile(), JSON.stringify(batteryHistory));
+    } catch (err) {
+      console.warn('battery history save failed', err);
+    }
+  }, 60000);
+}
+
+function recordBattery(key, pct, charging) {
+  if (typeof pct !== 'number') return;
+  loadHistory();
+  const now = Date.now();
+  let h = batteryHistory[key];
+  const last = h && h.samples[h.samples.length - 1];
+  // a charge (or a higher reading than before) starts a new discharge session
+  if (!h || charging || (last && pct > last.p + 1)) {
+    batteryHistory[key] = h = { samples: charging ? [] : [{ t: now, p: pct }] };
+    saveHistorySoon();
+    return;
+  }
+  if (!last || last.p !== pct || now - last.t > 10 * 60000) {
+    h.samples.push({ t: now, p: pct });
+    const cutoff = now - 7 * 24 * 3600000;
+    h.samples = h.samples.filter((s) => s.t >= cutoff).slice(-500);
+    saveHistorySoon();
+  }
+}
+
+// { key: { hours, basisHours } } for devices with enough data, { key: { learning: true } } otherwise
+function batteryEstimates() {
+  loadHistory();
+  const out = {};
+  for (const [key, h] of Object.entries(batteryHistory)) {
+    const s = h.samples;
+    if (!s || !s.length) continue;
+    const span = (s[s.length - 1].t - s[0].t) / 3600000;
+    const drop = s[0].p - s[s.length - 1].p;
+    if (s.length < 2 || span < MIN_SPAN_H || drop < MIN_DROP) {
+      out[key] = { learning: true };
+      continue;
+    }
+    // least-squares slope in % per hour
+    const xs = s.map((x) => (x.t - s[0].t) / 3600000);
+    const ys = s.map((x) => x.p);
+    const mx = xs.reduce((a, b) => a + b, 0) / xs.length;
+    const my = ys.reduce((a, b) => a + b, 0) / ys.length;
+    let num = 0, den = 0;
+    for (let i = 0; i < xs.length; i++) {
+      num += (xs[i] - mx) * (ys[i] - my);
+      den += (xs[i] - mx) ** 2;
+    }
+    const slope = den ? num / den : 0;
+    if (slope >= -0.01) {
+      out[key] = { learning: true };
+      continue;
+    }
+    out[key] = { hours: s[s.length - 1].p / -slope, basisHours: span };
+  }
+  return out;
+}
+
 const ghub = { connected: false, devices: {} };
 let ghubSocket = null;
 let ghubPoll = null;
 
 function ghubPublish() {
+  if (tray) tray.setToolTip(trayTooltip());
   send('periph:ghub', { connected: ghub.connected, devices: Object.values(ghub.devices) });
 }
 
@@ -320,11 +412,82 @@ function createWindow() {
     },
   });
   win.removeMenu();
-  win.once('ready-to-show', () => win.show());
+  // Started by Windows at login with "start hidden" on: stay in the tray until opened.
+  const startHidden = process.argv.includes('--hidden') && settings.tray;
+  win.once('ready-to-show', () => {
+    if (!startHidden) win.show();
+  });
+  win.on('close', (e) => {
+    if (settings.tray && !quitting) {
+      e.preventDefault();
+      win.hide();
+    }
+  });
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
   if (DEV) enableDevTools();
   if (process.env.NENAD_SHOTS) captureViews(process.env.NENAD_SHOTS);
+}
+
+// ------------------------------------------------------------------ tray and start with Windows
+
+let tray = null;
+
+function showWindow() {
+  if (!win) return;
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
+}
+
+function trayTooltip() {
+  const lines = ['Nenad Utility'];
+  for (const d of Object.values(ghub.devices)) {
+    if (typeof d.percentage === 'number') lines.push(`${d.name.replace(/ (Wireless|Gaming).*$/i, '')}: ${d.percentage}%`);
+  }
+  for (const d of (lastBt && lastBt.devices) || []) {
+    lines.push(`${d.name.replace(/\s+(Hands-Free( HF| AG)?|Wireless Controller)$/i, '')}: ${d.battery}%`);
+  }
+  let text = lines.join('\n');
+  if (text.length > 127) text = text.slice(0, 124) + '...';
+  return text;
+}
+
+function updateTray() {
+  if (settings.tray && !tray) {
+    const icon = nativeImage.createFromPath(path.join(__dirname, 'build', 'icon.png')).resize({ width: 16, height: 16 });
+    tray = new Tray(icon);
+    tray.setContextMenu(Menu.buildFromTemplate([
+      { label: 'Open Nenad Utility', click: showWindow },
+      { type: 'separator' },
+      {
+        label: 'Quit',
+        click: () => {
+          quitting = true;
+          app.quit();
+        },
+      },
+    ]));
+    tray.on('click', showWindow);
+    tray.on('double-click', showWindow);
+  } else if (!settings.tray && tray) {
+    tray.destroy();
+    tray = null;
+    if (win && !win.isVisible()) showWindow();
+  }
+  if (tray) tray.setToolTip(trayTooltip());
+}
+
+// Windows login item. In development it registers electron.exe with the app folder as argument.
+function loginItemOptions(openAtLogin) {
+  const args = settings.startHidden ? ['--hidden'] : [];
+  if (app.isPackaged) return { openAtLogin, path: process.execPath, args };
+  return { openAtLogin, path: process.execPath, args: [app.getAppPath(), ...args] };
+}
+
+function publicSettings() {
+  const login = app.getLoginItemSettings(loginItemOptions(false));
+  return { ...settings, openAtLogin: !!login.openAtLogin, version: app.getVersion(), dev: !app.isPackaged };
 }
 
 // Development aid: NENAD_SHOTS=<dir> saves a screenshot of every view and quits.
@@ -333,9 +496,11 @@ async function captureViews(dir) {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   await new Promise((r) => win.webContents.once('did-finish-load', r));
   await wait(5000);
-  for (const view of ['overview', 'outputs', 'inputs', 'apps', 'software', 'batteries']) {
+  for (const view of ['overview', 'batteries', 'outputs', 'inputs', 'apps', 'software', 'settings']) {
     await win.webContents.executeJavaScript(`go('${view}')`);
     await wait(2500);
+    // wait for two frames so the capture shows the new view
+    await win.webContents.executeJavaScript('new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))');
     const img = await win.webContents.capturePage();
     fs.writeFileSync(path.join(dir, `${view}.png`), img.toPNG());
     const full = await win.webContents.executeJavaScript(`document.getElementById('view').scrollHeight`);
@@ -361,12 +526,7 @@ else if (DEV) app.setPath('userData', path.join(app.getPath('appData'), 'NenadUt
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  app.on('second-instance', () => {
-    if (win) {
-      if (win.isMinimized()) win.restore();
-      win.focus();
-    }
-  });
+  app.on('second-instance', () => showWindow());
 
   app.whenReady().then(() => {
     loadSettings();
@@ -375,10 +535,11 @@ if (!app.requestSingleInstanceLock()) {
       state: lastState,
       inv: lastInv,
       icons,
-      settings,
+      settings: publicSettings(),
       helperRunning: !!helper,
       bt: lastBt,
       ghub: { connected: ghub.connected, devices: Object.values(ghub.devices) },
+      estimates: batteryEstimates(),
     }));
     ipcMain.on('audio:cmd', (_e, command) => helperCmd(command));
     ipcMain.handle('eq:get', () => readEqApo(lastState && lastState.eqapo && lastState.eqapo.configPath));
@@ -388,22 +549,40 @@ if (!app.requestSingleInstanceLock()) {
     });
     ipcMain.handle('app:admin', () => relaunchAsAdmin());
     ipcMain.handle('settings:set', (_e, key, value) => {
+      const on = !!value;
       if (key === 'inputMonitor') {
-        settings.inputMonitor = !!value;
-        helperCmd(`inputmon ${value ? 1 : 0}`);
+        settings.inputMonitor = on;
+        helperCmd(`inputmon ${on ? 1 : 0}`);
+      } else if (key === 'tray') {
+        settings.tray = on;
+        updateTray();
+      } else if (key === 'startHidden') {
+        settings.startHidden = on;
+        // re-register the login item so its arguments match
+        if (app.getLoginItemSettings(loginItemOptions(false)).openAtLogin) app.setLoginItemSettings(loginItemOptions(true));
+      } else if (key === 'openAtLogin') {
+        app.setLoginItemSettings(loginItemOptions(on));
       }
       saveSettings();
-      return settings;
+      return publicSettings();
     });
 
     startHelper();
     startGhub();
     createWindow();
+    updateTray();
   });
 
   app.on('before-quit', () => {
     quitting = true;
     if (helper) helper.kill();
+    if (batteryHistory) {
+      try {
+        fs.writeFileSync(historyFile(), JSON.stringify(batteryHistory));
+      } catch {
+        /* best effort */
+      }
+    }
   });
   app.on('window-all-closed', () => app.quit());
 }

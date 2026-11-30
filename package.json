@@ -1,7 +1,7 @@
 {
   "name": "nenad-utility",
   "productName": "Nenad Utility",
-  "version": "1.8.1",
+  "version": "1.9.0",
   "description": "Windows utility: live audio outputs, inputs, apps, audio software and device batteries",
   "main": "main.js",
   "author": "Nenad",
@@ -30,6 +30,7 @@
       "main.js",
       "preload.js",
       "lib/**",
+      "build/icon.png",
       "renderer/**",
       "package.json"
     ],

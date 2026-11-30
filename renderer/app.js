@@ -859,6 +859,13 @@ const PERIPH_ICON = { mouse: 'Mouse', keyboard: 'Keyboard', headset: 'Headphones
 // Bluetooth profile nodes carry suffixes such as "Hands-Free HF" or "Avrcp Transport".
 const cleanBtName = (n) => n.replace(/\s+(Hands-Free( HF| AG)?|Avrcp Transport|Stereo)$/i, '').trim();
 
+// Time-left estimate learned from the discharge history (computed in main.js).
+function estimateFor(key) {
+  const e = S.estimates && S.estimates[key];
+  if (e && e.hours != null) return { hours: e.hours, basisHours: e.basisHours };
+  return { learning: true };
+}
+
 // All peripherals with a known (or knowingly unknown) battery level.
 function peripherals() {
   const list = [];
@@ -875,6 +882,7 @@ function peripherals() {
       list.push({
         key: 'b:' + d.id, name: cleanBtName(d.name), kind: periphType(d.name), pct: d.battery,
         charging: !!d.charging, full: !!d.full, source: d.via === 'usb' ? 'USB' : 'Bluetooth',
+        ...estimateFor('b:' + d.id),
       });
     }
   }
@@ -1054,7 +1062,12 @@ function batteryCard(p) {
   if (p.pct != null) {
     if (p.charging) status.push(`<span class="chip ok">${icon('Zap', 12)} ${p.full ? 'Fully charged' : 'Charging'}</span>`);
     else if (p.critical || p.pct <= 15) status.push(`<span class="chip bad">${icon('BatteryLow', 12)} Low, charge soon</span>`);
-    if (p.hours != null && !p.charging) status.push(`<span class="chip">${icon('Clock', 12)} ${fmtHours(p.hours)} left</span>`);
+    if (p.hours != null && !p.charging) {
+      const title = p.basisHours != null ? `Estimated from ${fmtHours(p.basisHours).replace('about ', '')} of your usage since the last charge` : 'Reported by the device';
+      status.push(`<span class="chip" title="${esc(title)}">${icon('Clock', 12)} ${fmtHours(p.hours)} left</span>`);
+    } else if (p.learning && !p.charging) {
+      status.push(`<span class="chip" title="The app measures how fast the battery drops. It needs about 30 minutes of use and a 2 % drop since the last charge, then shows the time left.">${icon('Hourglass', 12)} Estimating time left...</span>`);
+    }
     if (p.hours != null && p.charging) status.push(`<span class="chip">${icon('Clock', 12)} ${fmtHours(p.hours)} of use at this level</span>`);
   } else {
     status.push(`<span class="chip warn">${icon('CircleHelp', 12)} Level not available</span>`);
@@ -1100,6 +1113,46 @@ function sideBatteries() {
     </button>`).join('');
 }
 
+// ====================================================================== views: settings
+
+function settingRow(key, iconName, title, desc, checked, disabled = false, note = '') {
+  return `<div class="setting-row ${disabled ? 'disabled' : ''}">
+    <div class="tile">${icon(iconName, 20)}</div>
+    <div class="setting-text"><b>${title}</b><p>${desc}</p>${note ? `<p class="setting-note">${note}</p>` : ''}</div>
+    <label class="switch"><input type="checkbox" data-setting="${key}" ${checked ? 'checked' : ''} ${disabled ? 'disabled' : ''}><span class="track"></span></label>
+  </div>`;
+}
+
+function viewSettings() {
+  const s = S.settings || {};
+  const monitor = S.state ? S.state.inputMonitor : !!s.inputMonitor;
+  return `
+    <div class="page-head">
+      <div><h1>Settings</h1><p>How Nenad Utility starts and runs</p></div>
+    </div>
+    <div class="section-title" style="margin-top:0">Startup</div>
+    <div class="card settings-card">
+      ${settingRow('openAtLogin', 'Power', 'Start with Windows', 'Open Nenad Utility automatically when you sign in to Windows.', s.openAtLogin, false,
+        s.dev ? 'Development build: this registers the dev version (electron.exe). Use the installed app for everyday use.' : '')}
+      ${settingRow('startHidden', 'EyeOff', 'Start hidden in the tray', 'When started with Windows, stay in the tray instead of opening the window. Needs "Keep running in the tray".', s.startHidden, !s.tray)}
+    </div>
+    <div class="section-title">Window</div>
+    <div class="card settings-card">
+      ${settingRow('tray', 'PanelBottom', 'Keep running in the tray', 'Closing the window hides it to the tray next to the clock. Click the tray icon to open it again, right-click it to quit. Hover it to see battery levels.', s.tray)}
+    </div>
+    <div class="section-title">Audio</div>
+    <div class="card settings-card">
+      ${settingRow('inputMonitor', 'Mic', 'Input level metering', 'Show the live microphone level. While this is on, Windows shows the microphone as in use. Nothing is recorded.', monitor)}
+    </div>
+    <div class="section-title">About</div>
+    <div class="card settings-card">
+      <div class="setting-row">
+        <div class="tile">${icon('Info', 20)}</div>
+        <div class="setting-text"><b>Nenad Utility ${s.version ? 'v' + esc(s.version) : ''}</b><p>Audio devices, effects and battery levels for Windows.</p></div>
+      </div>
+    </div>`;
+}
+
 // ====================================================================== rendering
 
 // Order matches the sidebar, so Ctrl+1..6 follow it.
@@ -1110,6 +1163,7 @@ const VIEWS = {
   inputs: () => viewDevices('capture'),
   apps: viewApps,
   software: viewSoftware,
+  settings: viewSettings,
 };
 
 function signature() {
@@ -1118,7 +1172,7 @@ function signature() {
   const devs = st.devices.map((d) => [d.key, d.state, d.name, d.apos.length, d.sysFxDisabled, d.monitoring, d.rate, d.bits, d.mute, d.flow === 'capture' && d.volume < 0.25].join(':')).join('|');
   const sess = st.sessions.map((s) => [s.key, s.devKey, s.state, s.pid, S.icons[s.path] ? 1 : 0].join(':')).join('|');
   const extra = S.view === 'software' ? ((st.procs || []).length + ':' + (S.inv ? S.inv.programs.length + ':' + S.inv.appx.length : 0)) : '';
-  return [S.view, devs, sess, JSON.stringify(st.defaults), st.admin, st.inputMonitor, JSON.stringify(st.audiodg), S.eq ? S.eq.files.map((f) => f.modified).join() + S.eq.filters.length : '', S.showInactiveApps, extra, S.view === 'batteries' ? JSON.stringify(peripherals()) : '', S.eqTest ? (S.eqTest.verdict || 'running') + S.eqTest.devKey : ''].join('#');
+  return [S.view, devs, sess, JSON.stringify(st.defaults), st.admin, st.inputMonitor, JSON.stringify(st.audiodg), S.eq ? S.eq.files.map((f) => f.modified).join() + S.eq.filters.length : '', S.showInactiveApps, extra, S.view === 'settings' ? JSON.stringify(S.settings) : '', S.view === 'batteries' ? JSON.stringify(peripherals()) : '', S.eqTest ? (S.eqTest.verdict || 'running') + S.eqTest.devKey : ''].join('#');
 }
 
 function isDragging() {
@@ -1363,10 +1417,13 @@ function bindEvents() {
   main.addEventListener('change', (e) => {
     release(e);
     const el = e.target;
-    if (el.matches('[data-setting="inputMonitor"]')) {
-      window.audio.setSetting('inputMonitor', el.checked);
-      if (S.state) S.state.inputMonitor = el.checked;
-      render();
+    if (el.matches('[data-setting]')) {
+      const key = el.dataset.setting;
+      if (key === 'inputMonitor' && S.state) S.state.inputMonitor = el.checked;
+      window.audio.setSetting(key, el.checked).then((s) => {
+        S.settings = s;
+        render();
+      });
     } else if (el.matches('[data-toggle="inactive"]')) {
       S.showInactiveApps = el.checked;
       render();
@@ -1375,7 +1432,7 @@ function bindEvents() {
   main.addEventListener('pointerup', release);
 
   window.addEventListener('keydown', (e) => {
-    if (e.ctrlKey && /^[1-6]$/.test(e.key)) go(Object.keys(VIEWS)[+e.key - 1]);
+    if (e.ctrlKey && /^[1-7]$/.test(e.key)) go(Object.keys(VIEWS)[+e.key - 1]);
   });
 }
 
@@ -1404,6 +1461,8 @@ async function init() {
   S.helper = r.helperRunning;
   S.bt = r.bt;
   S.ghub = r.ghub;
+  S.estimates = r.estimates || {};
+  S.settings = r.settings || {};
 
   window.audio.on('audio:state', (st) => {
     S.state = st;
@@ -1426,6 +1485,10 @@ async function init() {
   window.audio.on('audio:eqtest', onEqTestResult);
   window.audio.on('periph:bt', (bt) => {
     S.bt = bt;
+    render();
+  });
+  window.audio.on('periph:estimates', (e) => {
+    S.estimates = e || {};
     render();
   });
   window.audio.on('periph:ghub', (g) => {
