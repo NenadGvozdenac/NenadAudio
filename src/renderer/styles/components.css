@@ -1,0 +1,107 @@
+/* Shared building blocks: cards, tiles, chips, buttons, notices, switches, lists. */
+
+/* ------------------------------------------------------------ cards */
+
+.card {
+  position: relative;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.025), rgba(255, 255, 255, 0.005)), var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 20px;
+  min-width: 0;
+}
+.card.is-default { border-color: rgba(56, 189, 248, 0.22); box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.05), 0 18px 40px -24px rgba(56, 189, 248, 0.35); }
+.card.dim { opacity: 0.55; }
+
+.card-head { display: flex; align-items: flex-start; gap: 14px; }
+.card-head .titles { min-width: 0; flex: 1; }
+.card-head h3 { margin: 0; font-size: 15.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card-head .sub { color: var(--muted); font-size: 12.5px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.eyebrow { font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: var(--dim); font-weight: 600; margin-bottom: 6px; display: flex; align-items: center; gap: 6px; }
+
+.tile {
+  width: 44px; height: 44px; border-radius: 12px; flex: none;
+  display: grid; place-items: center;
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.16), rgba(167, 139, 250, 0.12));
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: #cfe8ff;
+  --lvl: 0;
+  box-shadow: 0 0 calc(var(--lvl) * 28px) calc(var(--lvl) * 2px) rgba(56, 189, 248, calc(var(--lvl) * 0.45));
+  transition: box-shadow 0.08s linear;
+}
+.tile.big { width: 58px; height: 58px; border-radius: 16px; }
+.tile.muted { background: rgba(255, 255, 255, 0.04); color: var(--muted); }
+.tile img { width: 26px; height: 26px; image-rendering: -webkit-optimize-contrast; }
+.tile.letter { font-weight: 700; font-size: 16px; color: var(--text); }
+
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 3px 9px; border-radius: 999px; font-size: 11.5px; line-height: 16px;
+  background: rgba(255, 255, 255, 0.04); border: 1px solid var(--line-2); color: var(--muted);
+  white-space: nowrap;
+}
+.chip.accent { color: #bae6fd; background: rgba(56, 189, 248, 0.1); border-color: rgba(56, 189, 248, 0.25); }
+.chip.ok { color: #a7f3d0; background: rgba(52, 211, 153, 0.1); border-color: rgba(52, 211, 153, 0.25); }
+.chip.warn { color: #fde68a; background: rgba(251, 191, 36, 0.1); border-color: rgba(251, 191, 36, 0.25); }
+.chip.bad { color: #fecaca; background: rgba(248, 113, 113, 0.1); border-color: rgba(248, 113, 113, 0.25); }
+.chip.eq { color: #fbcfe8; background: rgba(244, 114, 182, 0.1); border-color: rgba(244, 114, 182, 0.28); }
+.chip.rtk { color: #bfdbfe; background: rgba(96, 165, 250, 0.1); border-color: rgba(96, 165, 250, 0.28); }
+.chip.win { color: #cbd5e1; }
+.chip.strike { text-decoration: line-through; opacity: 0.6; }
+.chip .pulse-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--ok); animation: pulse 2s infinite; }
+
+.btn {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 7px 12px; border-radius: 9px; cursor: pointer;
+  background: rgba(255, 255, 255, 0.045); border: 1px solid var(--line-2);
+  font-size: 12.5px; color: var(--text);
+  transition: background 0.15s, border-color 0.15s, transform 0.05s;
+}
+.btn:hover { background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.16); }
+.btn:active { transform: translateY(1px); }
+.btn.primary { background: linear-gradient(135deg, rgba(56, 189, 248, 0.22), rgba(167, 139, 250, 0.2)); border-color: rgba(56, 189, 248, 0.35); }
+.btn.primary:hover { background: linear-gradient(135deg, rgba(56, 189, 248, 0.32), rgba(167, 139, 250, 0.28)); }
+.btn.sm { padding: 5px 9px; font-size: 12px; }
+.btn.icon-only { padding: 7px; }
+.btn.danger-on { color: var(--bad); border-color: rgba(248, 113, 113, 0.35); background: rgba(248, 113, 113, 0.08); }
+
+.notice {
+  display: flex; gap: 12px; align-items: flex-start;
+  border-radius: 12px; padding: 12px 14px; margin-top: 14px;
+  border: 1px solid rgba(251, 191, 36, 0.25); background: rgba(251, 191, 36, 0.06);
+  color: #fde68a; font-size: 12.5px; line-height: 1.5;
+}
+.notice.info { border-color: rgba(56, 189, 248, 0.22); background: rgba(56, 189, 248, 0.05); color: #bae6fd; }
+.notice.ok { border-color: rgba(52, 211, 153, 0.25); background: rgba(52, 211, 153, 0.06); color: #a7f3d0; }
+.notice.bad { border-color: rgba(248, 113, 113, 0.28); background: rgba(248, 113, 113, 0.06); color: #fecaca; }
+.notice .i { margin-top: 1px; }
+.notice b { color: var(--text); font-weight: 600; }
+.notice .btn { margin-top: 8px; }
+
+.switch { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; font-size: 12.5px; color: var(--muted); }
+.switch input { display: none; }
+.switch .track { width: 34px; height: 20px; border-radius: 999px; background: rgba(255,255,255,0.1); position: relative; transition: background 0.15s; }
+.switch .track::after { content: ""; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: #cbd5e1; transition: transform 0.15s; }
+.switch input:checked + .track { background: linear-gradient(90deg, var(--accent), var(--accent-2)); }
+.switch input:checked + .track::after { transform: translateX(14px); background: #fff; }
+
+.divider { height: 1px; background: var(--line); }
+.muted-text { color: var(--dim); font-size: 12.5px; }
+
+.inactive-list { display: flex; flex-direction: column; gap: 6px; }
+.inactive-row { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); color: var(--muted); }
+.inactive-row .name { color: var(--text); opacity: 0.75; }
+
+details > summary { list-style: none; cursor: pointer; }
+details > summary::-webkit-details-marker { display: none; }
+details[open] .chev { transform: rotate(90deg); }
+.chev { transition: transform 0.15s; }
+
+.empty { text-align: center; color: var(--dim); padding: 40px 20px; border: 1px dashed var(--line-2); border-radius: var(--radius); }
+
+.fade-in { animation: fade 0.25s ease-out; }
+@keyframes fade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+.chip-btn { cursor: pointer; font: inherit; font-size: 11.5px; }
+.chip-btn:hover { color: var(--text); border-color: rgba(56, 189, 248, 0.4); background: rgba(56, 189, 248, 0.08); }

@@ -1,0 +1,82 @@
+/* Software & effects: signal chain, Equalizer APO card, software cards. */
+
+/* ------------------------------------------------------------ signal chain */
+
+.chain { display: flex; align-items: stretch; gap: 0; overflow-x: auto; padding: 6px 2px 4px; }
+.chain::-webkit-scrollbar { height: 6px; }
+.chain::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.08); border-radius: 6px; }
+.node {
+  flex: 1 1 0; min-width: 160px;
+  border: 1px solid var(--line-2); border-radius: 14px;
+  background: var(--panel-2); padding: 14px;
+  display: flex; flex-direction: column; gap: 8px;
+}
+.node .k { font-size: 10.5px; letter-spacing: 1px; text-transform: uppercase; color: var(--dim); font-weight: 600; display: flex; align-items: center; gap: 6px; }
+.node .t { font-weight: 600; font-size: 13.5px; }
+.node .d { font-size: 12px; color: var(--muted); line-height: 1.45; }
+.node.eq { border-color: rgba(244, 114, 182, 0.35); background: linear-gradient(180deg, rgba(244, 114, 182, 0.08), transparent), var(--panel-2); }
+.node.eq .k { color: #f9a8d4; }
+.node.rtk { border-color: rgba(96, 165, 250, 0.32); background: linear-gradient(180deg, rgba(96, 165, 250, 0.08), transparent), var(--panel-2); }
+.node.rtk .k { color: #93c5fd; }
+.node.out { border-color: rgba(52, 211, 153, 0.3); background: linear-gradient(180deg, rgba(52, 211, 153, 0.07), transparent), var(--panel-2); }
+.node.out .k { color: #6ee7b7; }
+.node.ignored { opacity: 0.5; border-style: dashed; }
+.node.wide { flex: 1.8 1 0; min-width: 260px; }
+.apo-list { display: flex; flex-direction: column; gap: 5px; }
+.apo-item {
+  display: flex; align-items: center; gap: 8px;
+  padding: 5px 9px; border-radius: 8px; font-size: 12.5px;
+  background: rgba(255, 255, 255, 0.03); border: 1px solid var(--line);
+}
+.apo-item .slot { font-size: 10.5px; font-weight: 700; color: var(--dim); min-width: 34px; }
+.apo-item.eq { border-color: rgba(244, 114, 182, 0.3); }
+.apo-item.eq .nm { color: #fbcfe8; }
+.apo-item.rtk .nm { color: #bfdbfe; }
+.apo-item.ignored { opacity: 0.6; border-style: dashed; }
+.apo-item.ignored .nm { text-decoration: line-through; }
+.apo-item .why { margin-left: auto; font-size: 11px; color: var(--warn); white-space: nowrap; }
+.link { flex: none; width: 34px; display: grid; place-items: center; color: var(--dim); position: relative; }
+.link::before { content: ""; position: absolute; left: 4px; right: 4px; top: 50%; height: 1px; background: linear-gradient(90deg, var(--line-2), rgba(56, 189, 248, 0.5)); }
+.link .i { position: relative; background: var(--panel); border-radius: 50%; color: var(--accent); }
+.app-stack { display: flex; align-items: center; }
+.app-stack .mini { width: 26px; height: 26px; border-radius: 8px; margin-right: -6px; border: 2px solid var(--panel-2); background: var(--panel-3); display: grid; place-items: center; overflow: hidden; font-size: 11px; font-weight: 700; }
+.app-stack .mini img { width: 18px; height: 18px; }
+
+/* ------------------------------------------------------------ software */
+
+.eq-card { padding: 24px; }
+.eq-layout { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr); gap: 22px; margin-top: 20px; }
+@media (max-width: 1240px) { .eq-layout { grid-template-columns: 1fr; } }
+.chart-wrap { border: 1px solid var(--line); border-radius: 14px; background: var(--bg-2); padding: 14px 14px 6px; }
+.chart-wrap svg { width: 100%; height: auto; display: block; overflow: visible; }
+.chart-legend { display: flex; gap: 16px; font-size: 11.5px; color: var(--muted); padding: 8px 4px 4px; flex-wrap: wrap; }
+.chart-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.chart-legend i { width: 16px; height: 2px; display: inline-block; border-radius: 2px; }
+
+.ftable { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.ftable th { text-align: left; font-size: 10.5px; letter-spacing: 0.8px; text-transform: uppercase; color: var(--dim); font-weight: 600; padding: 0 8px 8px; }
+.ftable td { padding: 7px 8px; border-top: 1px solid var(--line); }
+.ftable td.num { text-align: right; }
+.ftable th.num { text-align: right; }
+.ftable tr.off td { opacity: 0.4; }
+.gain-pos { color: #6ee7b7; }
+.gain-neg { color: #fda4af; }
+.type-tag { font-size: 10.5px; font-weight: 700; padding: 2px 6px; border-radius: 5px; background: rgba(255,255,255,0.06); color: var(--muted); }
+
+.soft-card { display: flex; flex-direction: column; gap: 12px; }
+.soft-card p { margin: 0; color: var(--muted); font-size: 12.5px; line-height: 1.5; }
+.soft-card .foot { margin-top: auto; display: flex; gap: 8px; }
+.where { display: flex; flex-direction: column; gap: 6px; }
+.where-row { display: flex; align-items: center; gap: 8px; font-size: 12.5px; }
+.where-row .i { color: var(--accent); }
+
+/* Equalizer APO card header */
+.eq-tile { background: linear-gradient(135deg, rgba(244, 114, 182, 0.22), rgba(167, 139, 250, 0.16)); color: #fbcfe8; }
+.eq-title { font-size: 20px; }
+.eq-title span { color: var(--dim); font-weight: 400; font-size: 14px; }
+
+/* "Effects (APO) per device" rows */
+.device-fx-row { color: var(--text); }
+.device-fx-row .name { opacity: 1; min-width: 220px; }
+.device-fx-row .iface { color: var(--muted); min-width: 200px; }
+.device-fx-row .chips { margin-left: auto; justify-content: flex-end; }

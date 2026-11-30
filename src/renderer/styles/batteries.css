@@ -1,0 +1,73 @@
+/* Batteries: device cards with product photos or drawings, sidebar battery list, fit-to-window grid. */
+
+/* ------------------------------------------------------------ batteries */
+
+.grid.bats { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 18px; }
+.bat-card { display: flex; flex-direction: column; gap: 16px; padding: 22px; }
+.bat-main { display: flex; align-items: center; gap: 22px; padding: 6px 4px; }
+.battery-art { width: 150px; height: auto; flex: none; filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.35)); }
+.bat-card:not(.unknown) .battery-art .bat-fill { filter: drop-shadow(0 0 8px currentColor); }
+.bat-pct { font-family: var(--font-display); font-size: 46px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
+.bat-pct small { font-size: 20px; color: var(--muted); margin-left: 2px; }
+.bat-note { margin: 0; color: var(--muted); font-size: 12.5px; line-height: 1.55; }
+
+.side-batteries { gap: 4px; padding: 8px; margin-bottom: 8px; }
+.side-bat {
+  display: grid; grid-template-columns: 16px 1fr auto auto; grid-template-rows: auto 4px; align-items: center;
+  column-gap: 8px; row-gap: 5px; padding: 6px 6px; border-radius: 8px;
+  background: none; border: none; cursor: pointer; text-align: left; color: var(--muted); font-size: 12px;
+}
+.side-bat:hover { background: rgba(255, 255, 255, 0.04); color: var(--text); }
+.side-bat .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text); }
+.side-bat .pc { font-variant-numeric: tabular-nums; font-weight: 600; grid-column: 4; }
+.side-bat .mini-bat { grid-column: 1 / -1; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.07); overflow: hidden; }
+.side-bat .mini-bat i { display: block; height: 100%; border-radius: 2px; }
+
+/* battery cards drawn like the overview stage */
+.grid.bats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+@media (max-width: 1100px) { .grid.bats { grid-template-columns: 1fr; } }
+.bat-card { padding: 26px 28px 28px; gap: 18px; }
+.bat-art { height: 250px; background: radial-gradient(60% 70% at 50% 55%, color-mix(in srgb, var(--bat) 14%, transparent), transparent 70%), linear-gradient(180deg, rgba(255, 255, 255, 0.02), transparent); }
+.bat-art::after { background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--bat) 45%, transparent), transparent); }
+.bat-art .dev-art { position: absolute; top: 16px; left: 0; width: 100%; height: calc(100% - 32px); overflow: visible; }
+.dev-art .dev-glow { fill: var(--bat); opacity: 0.22; filter: blur(26px); }
+.dev-art .dev-led { stroke: var(--bat); filter: drop-shadow(0 0 5px var(--bat)); }
+.dev-art .dev-led-fill { fill: var(--bat); filter: drop-shadow(0 0 5px var(--bat)); }
+.bat-card.unknown .dev-art .dev-glow { opacity: 0.08; }
+.bat-card.charging .dev-art .dev-glow { animation: bat-breathe 2.4s ease-in-out infinite; }
+@keyframes bat-breathe { 50% { opacity: 0.42; } }
+.bat-card .stage-title h2 { font-size: 24px; }
+.bat-card .bat-main { justify-content: center; padding: 0; }
+.bat-card .bat-note { text-align: center; }
+
+/* Batteries fills the window: 2 x 2 grid, illustrations scale with the available height */
+.main.fit { overflow: hidden; padding-bottom: 24px; }
+.main.fit > div { height: 100%; display: flex; flex-direction: column; }
+.main.fit .page-head { margin-bottom: 16px; flex: none; }
+.main.fit .grid.bats { flex: 1; min-height: 0; grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.main.fit .bat-card { min-height: 0; padding: 16px 22px 18px; gap: 10px; overflow: hidden; }
+.main.fit .bat-art { height: auto; flex: 1 1 0; min-height: 70px; }
+.main.fit .bat-art .dev-art { top: 10px; height: calc(100% - 20px); }
+.main.fit .bat-card .stage-title h2 { font-size: 19px; }
+.main.fit .bat-main { gap: 16px; }
+.main.fit .battery-art { width: 96px; }
+.main.fit .bat-pct { font-size: 34px; }
+.main.fit .bat-pct small { font-size: 16px; }
+.main.fit .bat-note { font-size: 12px; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.main.fit .bat-card .chips.center { min-height: 24px; }
+
+/* official product photos on the battery cards */
+.bat-art .dev-photo {
+  position: absolute; left: 6%; top: 8%; width: 88%; height: 84%;
+  object-fit: contain; user-select: none;
+  filter: drop-shadow(0 0 1px rgba(255, 255, 255, 0.28)) drop-shadow(0 18px 26px rgba(0, 0, 0, 0.6));
+}
+.bat-art .dev-photo.keyboard { left: 8%; width: 84%; }
+.bat-art .dev-photo-glow {
+  position: absolute; left: 50%; top: 52%; width: 62%; height: 78%; transform: translate(-50%, -50%);
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--bat) 38%, transparent), transparent);
+  opacity: 0.75; filter: blur(14px);
+}
+.bat-card.unknown .dev-photo-glow { opacity: 0.2; }
+.bat-card.charging .dev-photo-glow { animation: bat-photo-breathe 2.4s ease-in-out infinite; }
+@keyframes bat-photo-breathe { 50% { opacity: 1; } }

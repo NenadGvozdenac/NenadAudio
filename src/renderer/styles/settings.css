@@ -1,0 +1,16 @@
+/* Settings page. */
+
+/* ------------------------------------------------------------ settings */
+
+.nav-settings { margin-top: 8px; }
+.settings-card { padding: 6px 20px; }
+.setting-row { display: flex; align-items: center; gap: 16px; padding: 16px 0; }
+.setting-row + .setting-row { border-top: 1px solid var(--line); }
+.setting-row .tile { width: 40px; height: 40px; }
+.setting-text { flex: 1; min-width: 0; }
+.setting-text b { font-weight: 600; font-size: 14.5px; }
+.setting-text p { margin: 4px 0 0; color: var(--muted); font-size: 12.5px; line-height: 1.5; }
+.setting-text .setting-note { color: var(--warn); }
+.setting-row.disabled { opacity: 0.45; }
+.setting-row .switch { flex: none; }
+.switch input:disabled + .track { cursor: not-allowed; }

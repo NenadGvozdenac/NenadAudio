@@ -16,13 +16,51 @@ A Windows desktop utility (Electron) that shows, live, what is happening with au
 
 - **Batteries**: battery level of wireless devices. Logitech devices through the local G HUB service (level, charging, time left), Bluetooth devices (keyboards, phones, headsets) through Windows, and PlayStation DualSense controllers (Bluetooth or USB) read directly from their HID reports, since Windows does not record their battery. Keychron keyboards on the Keychron Link 2.4 GHz receiver do not report their battery with stock firmware; pair them over Bluetooth instead.
 
-The product photos in `renderer/assets/devices` are official images from Logitech, Keychron, Samsung and Sony, used here for personal use only. They belong to their makers; do not redistribute them if this repository is ever made public.
+The product photos in `src/renderer/assets/devices` are official images from Logitech, Keychron, Samsung and Sony, used here for personal use only. They belong to their makers; do not redistribute them if this repository is ever made public.
 
 ## How it works
 
-Electron cannot read Windows Core Audio by itself, so the app ships a small C# program (`native/AudioHelper.cs`). It uses `IMMDeviceEnumerator`, `IAudioMeterInformation`, `IAudioSessionManager2` and the registry (MMDevices FxProperties, Equalizer APO), and streams state as JSON lines over stdout. It is compiled with the `csc.exe` that ships with Windows (.NET Framework 4), so no .NET SDK is needed.
+Electron cannot read Windows Core Audio or device properties by itself, so the app ships a small C# program, `NenadHelper.exe` (`native/src`). It uses the MMDevice / WASAPI / audio session APIs, SetupAPI, HID and the registry, and streams state to the app as JSON lines over stdout; commands go back over stdin. It is compiled with the `csc.exe` that ships with Windows (.NET Framework 4), so no .NET SDK is needed.
 
-To get a microphone level from Windows, the helper keeps a shared-mode stream open on the input, so Windows shows the microphone as in use. Nothing is recorded. Input metering can be turned off with the switch on the Inputs page.
+To get a microphone level from Windows, the helper keeps a shared-mode stream open on the input, so Windows shows the microphone as in use. Nothing is recorded. Input metering is off by default and can be turned on in Settings or on the Inputs page.
+
+## Architecture
+
+```
+native/src/                 C# helper (NenadHelper.exe)
+  Program.cs                main loop, scheduling, command dispatch, state message
+  Core/                     protocol output, JSON, keys, stdin commands, background jobs
+  Interop/                  Core Audio COM interfaces, Win32 P/Invoke
+  Audio/                    endpoints, APO chains, sessions, Equalizer APO tone test
+  SystemInfo/               processes and icons, installed programs, Equalizer APO registry, audiodg
+  Peripherals/              Bluetooth batteries, DualSense, battery monitor
+
+src/
+  shared/channels.js        IPC channel names
+  main/                     Electron main process
+    index.js                entry: profile, single instance, lifecycle
+    application.js          composition root: creates services and wires their events
+    ipc.js                  IPC channel -> service method
+    config.js               paths and environment flags
+    controllers/            use cases spanning several services (settings)
+    services/               one responsibility each: native helper, G HUB, battery history,
+                            Equalizer APO config, launcher, startup, tray, window, settings
+    domain/                 pure logic (tray battery summary)
+    eqapo/parser.js         Equalizer APO config parser
+    dev/                    live reload / DevTools, screenshot runner
+  preload/index.js          window.api bridge for the sandboxed renderer
+  renderer/
+    index.html, styles/     page and themed stylesheets
+    js/
+      core/                 store, DOM helpers, API wrapper
+      domain/               pure logic: audio labels, APO, EQ math and tone test, peripherals, software catalog
+      state/selectors.js    store + domain, the only way views read data
+      components/           meters, volume, illustrations, battery card, small audio pieces
+      views/                one module per page (software/ split in three)
+      shell/                router, sidebar, live pill, user actions, sync with the main process
+```
+
+Data flows one way: the helper and G HUB feed services in the main process, `application.js` forwards their events to the window, `shell/sync.js` puts them in the store, and the router re-renders the page whose data changed. User actions go back through `window.api` to the services.
 
 ## Running
 
@@ -42,12 +80,12 @@ The installer lets you choose the install folder, creates Start menu and desktop
 
 `npm run dev` starts the app and keeps watching the source:
 
-- `renderer/*` (UI, styles): the window reloads in place
-- `main.js`, `preload.js`, `lib/*`: the app restarts
-- `native/AudioHelper.cs`: the helper is recompiled and the app restarts
+- `src/renderer` (UI, styles): the window reloads in place
+- `src/main`, `src/preload`, `src/shared`: the app restarts
+- `native/src`: the helper is recompiled and the app restarts
 
 `F12` opens DevTools and `Ctrl+R` reloads the window. The dev build uses its own profile, so it runs next to the installed app. Close the window or press `Ctrl+C` to stop.
 
 The app is not run in Docker: it needs the Windows audio engine, the registry, a desktop session and local services such as G HUB, none of which a container can reach.
 
-Shortcuts: `Ctrl+1` to `Ctrl+6` switch pages.
+Shortcuts: `Ctrl+1` to `Ctrl+7` switch pages.

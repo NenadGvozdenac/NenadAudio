@@ -1,5 +1,5 @@
 node_modules/
 dist/
-native/AudioHelper.exe
-renderer/vendor/
+native/bin/
+src/renderer/vendor/
 *.log

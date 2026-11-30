@@ -1,9 +1,9 @@
 {
   "name": "nenad-utility",
   "productName": "Nenad Utility",
-  "version": "1.10.0",
+  "version": "2.0.0",
   "description": "Windows utility: live audio outputs, inputs, apps, audio software and device batteries",
-  "main": "main.js",
+  "main": "src/main/index.js",
   "author": "Nenad",
   "license": "UNLICENSED",
   "private": true,
@@ -27,17 +27,14 @@
       "buildResources": "build"
     },
     "files": [
-      "main.js",
-      "preload.js",
-      "lib/**",
+      "src/**",
       "build/icon.png",
-      "renderer/**",
       "package.json"
     ],
     "extraResources": [
       {
-        "from": "native/AudioHelper.exe",
-        "to": "AudioHelper.exe"
+        "from": "native/bin/NenadHelper.exe",
+        "to": "NenadHelper.exe"
       }
     ],
     "win": {
