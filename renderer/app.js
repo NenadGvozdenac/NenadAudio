@@ -850,10 +850,14 @@ function periphType(name, type) {
   if (/keyboard|keychron|k\d+ |kbd/.test(s)) return 'keyboard';
   if (/headset|headphone|buds|airpods|wh-|wf-|earbud/.test(s)) return 'headset';
   if (/controller|gamepad|dualsense|xbox/.test(s)) return 'controller';
+  if (/phone|galaxy|iphone|pixel|hands-free/.test(s)) return 'phone';
   return 'device';
 }
 
-const PERIPH_ICON = { mouse: 'Mouse', keyboard: 'Keyboard', headset: 'Headphones', controller: 'Gamepad2', device: 'Bluetooth' };
+const PERIPH_ICON = { mouse: 'Mouse', keyboard: 'Keyboard', headset: 'Headphones', controller: 'Gamepad2', phone: 'Smartphone', device: 'Bluetooth' };
+
+// Bluetooth profile nodes carry suffixes such as "Hands-Free HF" or "Avrcp Transport".
+const cleanBtName = (n) => n.replace(/\s+(Hands-Free( HF| AG)?|Avrcp Transport|Stereo)$/i, '').trim();
 
 // All peripherals with a known (or knowingly unknown) battery level.
 function peripherals() {
@@ -867,7 +871,7 @@ function peripherals() {
   }
   const bt = S.bt;
   if (bt && bt.devices) {
-    for (const d of bt.devices) list.push({ key: 'b:' + d.id, name: d.name, kind: periphType(d.name), pct: d.battery, source: 'Bluetooth' });
+    for (const d of bt.devices) list.push({ key: 'b:' + d.id, name: cleanBtName(d.name), kind: periphType(d.name), pct: d.battery, source: 'Bluetooth' });
   }
   if (bt && bt.keychronLink && !list.some((p) => /keychron/i.test(p.name))) {
     list.push({
