@@ -323,7 +323,7 @@ namespace NenadUtility
                     try { EmitInventory(); } catch (Exception ex) { EmitError("inv: " + ex.Message); }
                     lastInv = now;
                 }
-                if (now - lastBt >= 30000 && !BatteryScanRunning)
+                if (now - lastBt >= 2000 && !BatteryScanRunning)
                 {
                     // runs on its own thread: reading game controllers can take a second
                     BatteryScanRunning = true;
@@ -1069,12 +1069,31 @@ namespace NenadUtility
             return Encoding.Unicode.GetString(buf, 0, Math.Max(0, req)).TrimEnd('\0');
         }
 
+        // Connection state of a Bluetooth device lives on its main node (BTHENUM\DEV_<mac> or
+        // BTHLE\DEV_<mac>); the battery may sit on a profile child node with the same MAC.
+        static DEVPROPKEY DK_BtConnected = new DEVPROPKEY("83DA6326-97A6-4088-9453-A1923F573B29", 15);
+        static readonly System.Text.RegularExpressions.Regex MacRe =
+            new System.Text.RegularExpressions.Regex(@"(?:DEV_|&)([0-9A-F]{12})(?:_|\\|$)", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+        static string MacOf(string inst)
+        {
+            var m = MacRe.Match(inst);
+            return m.Success ? m.Groups[1].Value.ToUpperInvariant() : null;
+        }
+
+        static string LastBatteryJson;
+        static long LastBatteryEmit = -100000;
+
         static void EmitBatteries()
         {
             var sb = new StringBuilder();
             sb.Append("{\"t\":\"bt\",\"devices\":[");
             bool first = true, keychronLink = false;
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var connected = new Dictionary<string, bool>();
+            var mainName = new Dictionary<string, string>();
+            var batteries = new List<string[]>(); // inst, name, level
+            bool? dualSenseBt = null;
             IntPtr set = SetupDiGetClassDevsW(IntPtr.Zero, null, IntPtr.Zero, 6); // PRESENT | ALLCLASSES
             if (set == IntPtr.Zero || set == new IntPtr(-1)) return;
             try
@@ -1085,28 +1104,48 @@ namespace NenadUtility
                     var d = new SP_DEVINFO_DATA();
                     d.cbSize = Marshal.SizeOf(typeof(SP_DEVINFO_DATA));
                     if (!SetupDiEnumDeviceInfo(set, i, ref d)) break;
-                    int req;
+                    int req, type;
                     idBuf.Length = 0;
                     string inst = SetupDiGetDeviceInstanceIdW(set, ref d, idBuf, idBuf.Capacity, out req) ? idBuf.ToString() : "";
                     if (inst.IndexOf("VID_3434&PID_D030", StringComparison.OrdinalIgnoreCase) >= 0) keychronLink = true;
 
+                    if (inst.StartsWith("BTHENUM\\DEV_", StringComparison.OrdinalIgnoreCase) || inst.StartsWith("BTHLE\\DEV_", StringComparison.OrdinalIgnoreCase))
+                    {
+                        string mac = MacOf(inst);
+                        var cb = new byte[4];
+                        bool isConn = SetupDiGetDevicePropertyW(set, ref d, ref DK_BtConnected, out type, cb, cb.Length, out req, 0) && type == 0x11 && cb[0] != 0;
+                        string nm = DevString(set, ref d, ref DK_FriendlyName) ?? DevString(set, ref d, ref DK_DeviceDesc);
+                        if (mac != null) { connected[mac] = isConn; if (nm != null) mainName[mac] = nm; }
+                        if (nm != null && nm.IndexOf("DualSense", StringComparison.OrdinalIgnoreCase) >= 0)
+                            dualSenseBt = (dualSenseBt ?? false) || isConn;
+                    }
+
                     var buf = new byte[8];
-                    int type;
                     if (!SetupDiGetDevicePropertyW(set, ref d, ref DK_Battery, out type, buf, buf.Length, out req, 0) || type != 3) continue;
                     string name = DevString(set, ref d, ref DK_FriendlyName) ?? DevString(set, ref d, ref DK_DeviceDesc) ?? inst;
-                    if (!seen.Add(name)) continue;
-                    if (!first) sb.Append(',');
-                    first = false;
-                    sb.Append("{\"name\":"); JStr(sb, name);
-                    sb.Append(",\"battery\":").Append(buf[0]);
-                    sb.Append(",\"id\":"); JStr(sb, inst);
-                    sb.Append('}');
+                    batteries.Add(new[] { inst, name, buf[0].ToString() });
                 }
             }
             finally { SetupDiDestroyDeviceInfoList(set); }
+
+            foreach (var b in batteries)
+            {
+                string mac = MacOf(b[0]);
+                bool isConn;
+                // Windows keeps paired devices (and their last battery level) after they disconnect
+                if (mac != null && connected.TryGetValue(mac, out isConn) && !isConn) continue;
+                string name = mac != null && mainName.ContainsKey(mac) ? mainName[mac] : b[1];
+                if (!seen.Add(name)) continue;
+                if (!first) sb.Append(',');
+                first = false;
+                sb.Append("{\"name\":"); JStr(sb, name);
+                sb.Append(",\"battery\":").Append(b[2]);
+                sb.Append(",\"id\":"); JStr(sb, mac != null ? "BT_" + mac : b[0]);
+                sb.Append('}');
+            }
             try
             {
-                foreach (var ds in ReadDualSense())
+                foreach (var ds in ReadDualSense(dualSenseBt != false))
                 {
                     if (!first) sb.Append(',');
                     first = false;
@@ -1121,7 +1160,13 @@ namespace NenadUtility
             }
             catch { }
             sb.Append("],\"keychronLink\":").Append(keychronLink ? "true" : "false").Append('}');
-            WriteLine(sb.ToString());
+            // scanned every 2 s; only send when something changed (or every 30 s as a heartbeat)
+            string json = sb.ToString();
+            long now = Clock.ElapsedMilliseconds;
+            if (json == LastBatteryJson && now - LastBatteryEmit < 30000) return;
+            LastBatteryJson = json;
+            LastBatteryEmit = now;
+            WriteLine(json);
         }
 
         // ------------------------------------------------------------ DualSense (PS5) controllers
@@ -1196,12 +1241,13 @@ namespace NenadUtility
         }
 
         // Returns "name|percent|charging|full" entries for connected DualSense controllers.
-        static List<string[]> ReadDualSense()
+        static List<string[]> ReadDualSense(bool tryBluetooth)
         {
             var result = new List<string[]>();
             foreach (string path in HidPaths(IsDualSense))
             {
                 bool bt = path.ToLowerInvariant().Contains("00001124");
+                if (bt && !tryBluetooth) continue; // paired but asleep / disconnected
                 using (var h = CreateFile(path, 0xC0000000, 3, IntPtr.Zero, 3, 0x40000000, IntPtr.Zero))
                 {
                     if (h.IsInvalid) continue;

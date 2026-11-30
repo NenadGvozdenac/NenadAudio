@@ -605,3 +605,27 @@ details[open] .chev { transform: rotate(90deg); }
 .setting-row.disabled { opacity: 0.45; }
 .setting-row .switch { flex: none; }
 .switch input:disabled + .track { cursor: not-allowed; }
+
+/* ------------------------------------------------------------ live pill hover list */
+
+.live { position: relative; -webkit-app-region: no-drag; cursor: default; }
+.live-pop {
+  position: absolute; top: calc(100% + 8px); right: 0; width: 300px; z-index: 50;
+  padding: 10px; border-radius: 14px;
+  background: rgba(17, 21, 29, 0.97); border: 1px solid var(--line-2);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
+  opacity: 0; transform: translateY(-4px); pointer-events: none;
+  transition: opacity 0.15s, transform 0.15s;
+}
+.live:hover .live-pop { opacity: 1; transform: none; pointer-events: auto; }
+.live-pop:empty { display: none; }
+.pop-title { font-size: 12.5px; font-weight: 600; color: var(--text); padding: 2px 6px 8px; }
+.pop-section { display: flex; align-items: center; gap: 6px; font-size: 10.5px; letter-spacing: 0.8px; text-transform: uppercase; color: var(--dim); font-weight: 600; padding: 8px 6px 4px; }
+.pop-row { display: flex; align-items: center; gap: 10px; padding: 6px; border-radius: 8px; font-size: 12.5px; }
+.pop-row:hover { background: rgba(255, 255, 255, 0.04); }
+.pop-icon { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; flex: none; background: rgba(255, 255, 255, 0.05); color: #cfe8ff; }
+.pop-name { flex: 1; min-width: 0; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pop-pct { font-weight: 600; font-variant-numeric: tabular-nums; }
+.pop-charge { color: var(--ok); display: inline-flex; }
+.pop-tag { font-size: 11px; color: var(--muted); white-space: nowrap; }
+.pop-tag.on { color: var(--accent); }

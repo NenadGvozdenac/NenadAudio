@@ -256,6 +256,8 @@ function startGhub() {
           id: d.id,
           name: d.extendedDisplayName || d.displayName || d.id,
           type: d.deviceType || '',
+          state: d.state || '',
+          connection: d.connectionType || '',
           hasBattery: !!(d.capabilities && d.capabilities.hasBatteryStatus),
         };
         if (ghub.devices[d.id].hasBattery) ghubSend('GET', `/battery/${d.id}/state`);
@@ -500,7 +502,8 @@ async function captureViews(dir) {
     await win.webContents.executeJavaScript(`go('${view}')`);
     await wait(2500);
     // wait for two frames so the capture shows the new view
-    await win.webContents.executeJavaScript('new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))');
+    // (with a timeout: Chromium pauses frames while the window is covered)
+    await win.webContents.executeJavaScript('Promise.race([new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))), new Promise((r) => setTimeout(r, 500))])');
     const img = await win.webContents.capturePage();
     fs.writeFileSync(path.join(dir, `${view}.png`), img.toPNG());
     const full = await win.webContents.executeJavaScript(`document.getElementById('view').scrollHeight`);
@@ -510,6 +513,10 @@ async function captureViews(dir) {
       fs.writeFileSync(path.join(dir, `${view}-bottom.png`), (await win.webContents.capturePage()).toPNG());
     }
   }
+  // the hover list of the "Live" pill, forced open
+  await win.webContents.executeJavaScript(`go('overview'); document.getElementById('live-pop').style.cssText = 'opacity:1;transform:none'`);
+  await wait(1500);
+  fs.writeFileSync(path.join(dir, 'live-popover.png'), (await win.webContents.capturePage()).toPNG());
   if (process.env.NENAD_SHOTS_EQTEST) {
     await win.webContents.executeJavaScript(`go('software'); runEqTest(defaultDev('render').key)`);
     await wait(5000);

@@ -873,7 +873,8 @@ function peripherals() {
   if (g && g.devices) {
     for (const d of g.devices) {
       if (!d.hasBattery) continue;
-      list.push({ key: 'g:' + d.id, name: d.name, kind: periphType(d.name, d.type), pct: d.percentage, charging: d.charging, full: d.fullyCharged, critical: d.critical, hours: d.hoursLeft, source: '2.4 GHz' });
+      if (d.state && d.state !== 'ACTIVE') continue; // turned off or out of range
+      list.push({ key: 'g:' + d.id, name: d.name, kind: periphType(d.name, d.type), pct: d.percentage, charging: d.charging, full: d.fullyCharged, critical: d.critical, hours: d.hoursLeft, source: d.connection === 'WIRED' ? 'USB' : '2.4 GHz' });
     }
   }
   const bt = S.bt;
@@ -1201,11 +1202,36 @@ function render(force = false) {
   patch();
 }
 
+// Hover list for the "Live" pill: every connected device with its icon, name and battery.
+function livePopover(audio, periphs) {
+  const shortName = (n) => n.replace(/ (Wireless|Gaming).*$/i, '');
+  const batRows = periphs.map((p) => `<div class="pop-row">
+      <span class="pop-icon">${icon(PERIPH_ICON[p.kind] || 'Bluetooth', 14)}</span>
+      <span class="pop-name">${esc(shortName(p.name))}</span>
+      ${p.pct != null
+        ? `${p.charging ? `<span class="pop-charge">${icon('Zap', 11)}</span>` : ''}<span class="pop-pct" style="color:${batteryColor(p.pct)}">${p.pct}%</span>`
+        : '<span class="pop-tag">n/a</span>'}
+    </div>`).join('');
+  const audioRows = audio
+    .sort((a, b) => (a.flow === b.flow ? isDefault(b) - isDefault(a) : a.flow === 'render' ? -1 : 1))
+    .map((d) => `<div class="pop-row">
+      <span class="pop-icon">${icon(ffIcon(d), 14)}</span>
+      <span class="pop-name">${esc(devTitle(d))}</span>
+      <span class="pop-tag ${isDefault(d) ? 'on' : ''}">${d.flow === 'render' ? 'Output' : 'Input'}${isDefault(d) ? ' · active' : ''}</span>
+    </div>`).join('');
+  return `<div class="pop-title">Connected devices</div>
+    ${batRows ? `<div class="pop-section">${icon('BatteryMedium', 12)} Batteries</div>${batRows}` : ''}
+    ${audioRows ? `<div class="pop-section">${icon('AudioLines', 12)} Audio</div>${audioRows}` : ''}`;
+}
+
 function renderChrome() {
   const live = $('#live');
-  const n = allDevices().filter((d) => d.state === 1).length;
+  const audio = allDevices().filter((d) => d.state === 1);
+  const periphs = peripherals();
+  const n = audio.length + periphs.length;
   live.classList.toggle('on', S.helper && !!S.state);
-  $('#live-text').textContent = S.helper && S.state ? `Live · ${n} active ${plural(n, 'device', 'devices')}` : 'Connecting...';
+  $('#live-text').textContent = S.helper && S.state ? `Live · ${n} connected ${plural(n, 'device', 'devices')}` : 'Connecting...';
+  $('#live-pop').innerHTML = S.state ? livePopover(audio, periphs) : '';
 
   $('#count-outputs').textContent = S.state ? devices('render').length : '';
   $('#count-inputs').textContent = S.state ? devices('capture').length : '';
