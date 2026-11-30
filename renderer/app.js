@@ -15,13 +15,7 @@ function icon(name, size = 18, cls = '') {
   return `<svg class="i ${cls}" xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;
 }
 
-// Serbian plural forms: 1 aplikacija, 2-4 aplikacije, 5+ aplikacija (11-14 use the "many" form)
-function plural(n, one, few, many) {
-  const m10 = n % 10, m100 = n % 100;
-  if (m10 === 1 && m100 !== 11) return one;
-  if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return few;
-  return many;
-}
+const plural = (n, one, many) => (n === 1 ? one : many);
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
@@ -39,45 +33,46 @@ const S = {
 // ====================================================================== derived data
 
 const FF = {
-  0: ['Network', 'Mrežni uređaj'],
-  1: ['Speaker', 'Zvučnici'],
-  2: ['Cable', 'Linijski priključak'],
-  3: ['Headphones', 'Slušalice'],
-  4: ['Mic', 'Mikrofon'],
+  0: ['Network', 'Network device'],
+  1: ['Speaker', 'Speakers'],
+  2: ['Cable', 'Line connector'],
+  3: ['Headphones', 'Headphones'],
+  4: ['Mic', 'Microphone'],
   5: ['Headset', 'Headset'],
-  6: ['Phone', 'Slušalica'],
-  7: ['Cable', 'Digitalni (passthrough)'],
+  6: ['Phone', 'Handset'],
+  7: ['Cable', 'Digital (passthrough)'],
   8: ['Cable', 'S/PDIF'],
   9: ['Monitor', 'HDMI / DisplayPort'],
-  10: ['AudioLines', 'Nepoznat tip'],
+  10: ['AudioLines', 'Unknown type'],
 };
 
 const allDevices = () => (S.state ? S.state.devices : []);
 const devices = (flow, onlyActive = true) => allDevices().filter((d) => d.flow === flow && (!onlyActive || d.state === 1));
 const devByKey = (key) => allDevices().find((d) => d.key === key);
-const sessions = () => (S.state ? S.state.sessions : []);
+// Hide the metering streams of NenadAudio's own helper (also from other running copies of the app).
+const sessions = () => (S.state ? S.state.sessions.filter((s) => !/^AudioHelper$/i.test(s.proc || '')) : []);
 const sessByKey = (key) => sessions().find((s) => s.key === key);
 const isDefault = (d, role = 'console') => !!S.state && S.state.defaults[`${d.flow}.${role}`] === d.id;
 const defaultDev = (flow) => S.state && allDevices().find((d) => d.id === S.state.defaults[`${flow}.console`]);
-const devTitle = (d) => d.desc || d.name || 'Nepoznat uređaj';
+const devTitle = (d) => d.desc || d.name || 'Unknown device';
 const ffIcon = (d) => (FF[d.formFactor] || [d.flow === 'capture' ? 'Mic' : 'AudioLines'])[0];
-const ffLabel = (d) => (FF[d.formFactor] || [null, d.flow === 'capture' ? 'Ulaz' : 'Izlaz'])[1];
+const ffLabel = (d) => (FF[d.formFactor] || [null, d.flow === 'capture' ? 'Input' : 'Output'])[1];
 
 function busLabel(bus) {
   switch ((bus || '').toUpperCase()) {
-    case 'HDAUDIO': return 'HD Audio (interni)';
+    case 'HDAUDIO': return 'HD Audio (onboard)';
     case 'USB': return 'USB';
     case 'BTHENUM':
     case 'BTHHFENUM':
     case 'BTHLEDEVICE': return 'Bluetooth';
     case 'SWD':
     case 'ROOT':
-    case 'MMDEVAPI': return 'Virtuelni';
+    case 'MMDEVAPI': return 'Virtual';
     default: return bus || '-';
   }
 }
 
-const chLabel = (n) => ({ 1: 'Mono', 2: 'Stereo', 4: 'Quad', 6: '5.1', 8: '7.1' })[n] || `${n} kanala`;
+const chLabel = (n) => ({ 1: 'Mono', 2: 'Stereo', 4: 'Quad', 6: '5.1', 8: '7.1' })[n] || `${n} channels`;
 
 function fmtLabel(d) {
   if (!d.rate) return '-';
@@ -86,11 +81,11 @@ function fmtLabel(d) {
 }
 
 const SLOT_INFO = {
-  LFX: ['Pre miksa (LFX)', 0],
-  SFX: ['Po strimu (SFX)', 0],
-  MFX: ['Po režimu (MFX)', 1],
-  GFX: ['Posle miksa (GFX)', 2],
-  EFX: ['Na uređaju (EFX)', 2],
+  LFX: ['Pre-mix (LFX)', 0],
+  SFX: ['Per stream (SFX)', 0],
+  MFX: ['Per mode (MFX)', 1],
+  GFX: ['Post-mix (GFX)', 2],
+  EFX: ['Per endpoint (EFX)', 2],
 };
 
 function apoVendor(a) {
@@ -143,7 +138,7 @@ function eqStatus() {
 }
 
 function sessName(s) {
-  if (s.system) return 'Sistemski zvuci';
+  if (s.system) return 'System sounds';
   if (s.display && !s.display.startsWith('@')) return s.display;
   if (s.desc) return s.desc;
   const cat = window.findCatalogByProc(s.proc);
@@ -161,7 +156,7 @@ function sessTile(s, cls = '') {
 function miniApp(s) {
   const png = s.path && S.icons[s.path];
   const img = png ? `<img src="data:image/png;base64,${png}" alt="">` : `<span class="ph">${esc(sessName(s).charAt(0))}</span>`;
-  return `<span class="mini-app ${s.state === 1 ? 'active' : ''}" title="${s.state === 1 ? 'Trenutno reprodukuje / snima' : 'Otvorena sesija, trenutno tiho'}">${img}${esc(sessName(s))}</span>`;
+  return `<span class="mini-app ${s.state === 1 ? 'active' : ''}" title="${s.state === 1 ? 'Currently playing / recording' : 'Session open, currently silent'}">${img}${esc(sessName(s))}</span>`;
 }
 
 const sessionsOn = (devKey) =>
@@ -214,10 +209,7 @@ function scaleRow() {
 }
 
 function muteIcon(kind, o) {
-  if (kind === 'dev') {
-    const d = o;
-    if (d.flow === 'capture') return d.mute ? 'MicOff' : 'Mic';
-  }
+  if (kind === 'dev' && o.flow === 'capture') return o.mute ? 'MicOff' : 'Mic';
   return o.mute ? 'VolumeX' : 'Volume2';
 }
 
@@ -225,65 +217,187 @@ function volRow(kind, o) {
   const k = (kind === 'dev' ? 'd' : 's') + o.key;
   const v = Math.round((o.volume == null ? 0 : o.volume) * 100);
   return `<div class="vol-row">
-    <button class="btn icon-only ${o.mute ? 'danger-on' : ''}" data-action="mute" data-kind="${kind}" data-key="${o.key}" data-mute="${k}" title="Utišaj / uključi">${icon(muteIcon(kind, o), 16)}</button>
+    <button class="btn icon-only ${o.mute ? 'danger-on' : ''}" data-action="mute" data-kind="${kind}" data-key="${o.key}" data-mute="${k}" title="Mute / unmute">${icon(muteIcon(kind, o), 16)}</button>
     <input type="range" min="0" max="100" step="1" value="${v}" data-range="${k}" data-kind="${kind}" data-key="${o.key}" style="--val:${v}%" class="${o.mute ? 'is-muted' : ''}">
     <span class="pct" data-pct="${k}">${v}%</span>
   </div>`;
 }
 
 function apoChips(d) {
-  if (!d.apos.length) return '<span class="muted-text">Bez dodatnih efekata</span>';
+  if (!d.apos.length) return '<span class="muted-text">No extra effects</span>';
   return apoChain(d)
-    .map((a) => `<span class="chip ${a.cls} ${a.ignored ? 'strike' : ''}" title="${esc(a.name || '')}\n${esc(a.dll || '')}${a.ignored ? '\nVerovatno se ne primenjuje' : ''}">${esc(a.vendor)} · ${a.slot}${a.composite ? '+' : ''}</span>`)
+    .map((a) => `<span class="chip ${a.cls} ${a.ignored ? 'strike' : ''}" title="${esc(a.name || '')}\n${esc(a.dll || '')}${a.ignored ? '\nMost likely not applied' : ''}">${esc(a.vendor)} · ${a.slot}${a.composite ? '+' : ''}</span>`)
     .join('');
 }
 
 function sysFxLabel(d) {
-  if (d.sysFxDisabled === 1) return '<span style="color:var(--warn)">Isključena</span>';
-  if (d.sysFxDisabled === 0) return 'Uključena';
-  return d.apos.length ? 'Uključena' : '-';
+  if (d.sysFxDisabled === 1) return '<span style="color:var(--warn)">Off</span>';
+  if (d.sysFxDisabled === 0) return 'On';
+  return d.apos.length ? 'On' : '-';
+}
+
+// ====================================================================== illustrations
+
+// Arc of a circle centred at (cx, cy) with radius r, spanning +-25 degrees on the left or right side.
+function waveArc(cx, cy, r, side, cls) {
+  const dx = r * 0.9063, dy = r * 0.4226;
+  const x = side === 'left' ? cx - dx : cx + dx;
+  return `<path class="wave ${cls}" d="M ${x.toFixed(1)} ${(cy - dy).toFixed(1)} A ${r} ${r} 0 0 ${side === 'left' ? 0 : 1} ${x.toFixed(1)} ${(cy + dy).toFixed(1)}"/>`;
+}
+
+function waves(cx, cy, radii, grad) {
+  return `<g stroke="url(#${grad})">${radii.map((r, i) => waveArc(cx, cy, r, 'left', 'w' + (i + 1)) + waveArc(cx, cy, r, 'right', 'w' + (i + 1))).join('')}</g>`;
+}
+
+function speakerSvg() {
+  const screws = [[98, 30], [222, 30], [98, 266], [222, 266]]
+    .map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3.2" fill="#0d1118" stroke="rgba(255,255,255,0.1)"/>`).join('');
+  const frameScrews = [[-1, -1], [1, -1], [-1, 1], [1, 1]]
+    .map(([sx, sy]) => `<circle cx="${160 + sx * 47}" cy="${190 + sy * 47}" r="2.6" fill="#0b0e14" stroke="rgba(255,255,255,0.12)"/>`).join('');
+  return `<svg class="art speaker" viewBox="0 0 320 300" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="spkCab" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b3344"/><stop offset="1" stop-color="#131823"/></linearGradient>
+      <linearGradient id="spkEdge" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity="0.22"/><stop offset="1" stop-color="#ffffff" stop-opacity="0.02"/></linearGradient>
+      <radialGradient id="spkCone" cx="0.5" cy="0.42" r="0.62"><stop offset="0" stop-color="#424c62"/><stop offset="0.65" stop-color="#1c222e"/><stop offset="1" stop-color="#0d1118"/></radialGradient>
+      <radialGradient id="spkCap" cx="0.36" cy="0.3" r="0.8"><stop offset="0" stop-color="#b4bfd3"/><stop offset="0.35" stop-color="#525d73"/><stop offset="1" stop-color="#181d28"/></radialGradient>
+      <radialGradient id="spkDome" cx="0.36" cy="0.3" r="0.85"><stop offset="0" stop-color="#f1f5f9"/><stop offset="0.4" stop-color="#8590a6"/><stop offset="1" stop-color="#222835"/></radialGradient>
+      <linearGradient id="spkRing" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6b7489"/><stop offset="0.5" stop-color="#1e2430"/><stop offset="1" stop-color="#535c71"/></linearGradient>
+      <radialGradient id="spkGlow" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#38bdf8" stop-opacity="0.7"/><stop offset="0.6" stop-color="#818cf8" stop-opacity="0.25"/><stop offset="1" stop-color="#a78bfa" stop-opacity="0"/></radialGradient>
+      <linearGradient id="spkWave" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#38bdf8"/><stop offset="1" stop-color="#a78bfa"/></linearGradient>
+    </defs>
+    <ellipse cx="160" cy="290" rx="96" ry="7" fill="#000" opacity="0.45"/>
+    ${waves(160, 190, [112, 132, 152], 'spkWave')}
+    <rect x="82" y="14" width="156" height="268" rx="24" fill="url(#spkCab)" stroke="url(#spkEdge)" stroke-width="1.5"/>
+    <rect x="91" y="23" width="138" height="250" rx="17" fill="none" stroke="#ffffff" stroke-opacity="0.04"/>
+    ${screws}
+    <circle cx="160" cy="72" r="31" fill="url(#spkRing)"/>
+    <circle cx="160" cy="72" r="25" fill="#0e121a"/>
+    <circle cx="160" cy="72" r="18" fill="url(#spkDome)"/>
+    <ellipse cx="153" cy="65" rx="5" ry="3" fill="#fff" opacity="0.4"/>
+    <circle class="led" cx="160" cy="118" r="3"/>
+    <circle class="glow" cx="160" cy="190" r="92" fill="url(#spkGlow)"/>
+    <circle cx="160" cy="190" r="72" fill="url(#spkRing)"/>
+    <circle cx="160" cy="190" r="63" fill="#0a0d13"/>
+    ${frameScrews}
+    <g class="cone">
+      <circle cx="160" cy="190" r="58" fill="url(#spkCone)" stroke="#1b202a" stroke-width="7"/>
+      <circle cx="160" cy="190" r="45" fill="none" stroke="#ffffff" stroke-opacity="0.05"/>
+      <circle cx="160" cy="190" r="34" fill="none" stroke="#ffffff" stroke-opacity="0.04"/>
+      <circle cx="160" cy="190" r="21" fill="url(#spkCap)"/>
+      <ellipse cx="153" cy="182" rx="7" ry="4" fill="#fff" opacity="0.28"/>
+    </g>
+    <rect x="134" y="263" width="52" height="8" rx="4" fill="#0a0d13" stroke="#ffffff" stroke-opacity="0.05"/>
+  </svg>`;
+}
+
+function micSvg() {
+  return `<svg class="art mic" viewBox="0 0 320 300" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="micMetal" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0" stop-color="#252b37"/><stop offset="0.28" stop-color="#9aa5ba"/><stop offset="0.55" stop-color="#2f3646"/><stop offset="0.82" stop-color="#66718a"/><stop offset="1" stop-color="#1e232e"/>
+      </linearGradient>
+      <pattern id="micMesh" width="7" height="7" patternUnits="userSpaceOnUse">
+        <rect width="7" height="7" fill="#131822"/><circle cx="3.5" cy="3.5" r="1.7" fill="#6b768d"/>
+      </pattern>
+      <linearGradient id="micShade" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0" stop-color="#000" stop-opacity="0.65"/><stop offset="0.32" stop-color="#000" stop-opacity="0"/><stop offset="0.45" stop-color="#fff" stop-opacity="0.14"/><stop offset="0.62" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.65"/>
+      </linearGradient>
+      <radialGradient id="micInner" cx="0.5" cy="0.55" r="0.55"><stop offset="0" stop-color="#38bdf8" stop-opacity="0.9"/><stop offset="1" stop-color="#a78bfa" stop-opacity="0"/></radialGradient>
+      <radialGradient id="micGlow" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#38bdf8" stop-opacity="0.6"/><stop offset="0.6" stop-color="#818cf8" stop-opacity="0.2"/><stop offset="1" stop-color="#a78bfa" stop-opacity="0"/></radialGradient>
+      <linearGradient id="micWave" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#a78bfa"/><stop offset="1" stop-color="#38bdf8"/></linearGradient>
+      <clipPath id="micClip"><rect x="118" y="18" width="84" height="152" rx="42"/></clipPath>
+    </defs>
+    <ellipse cx="160" cy="290" rx="78" ry="7" fill="#000" opacity="0.45"/>
+    ${waves(160, 92, [84, 104, 124], 'micWave')}
+    <ellipse cx="160" cy="282" rx="58" ry="10" fill="url(#micMetal)"/>
+    <ellipse cx="160" cy="279" rx="52" ry="7" fill="#1a1f29"/>
+    <rect x="155" y="206" width="10" height="74" fill="url(#micMetal)"/>
+    <rect x="151" y="166" width="18" height="44" rx="4" fill="url(#micMetal)"/>
+    <circle class="glow" cx="160" cy="92" r="96" fill="url(#micGlow)"/>
+    <g clip-path="url(#micClip)">
+      <rect x="118" y="18" width="84" height="100" fill="url(#micMesh)"/>
+      <rect class="inner" x="118" y="18" width="84" height="100" fill="url(#micInner)"/>
+      <rect x="118" y="18" width="84" height="100" fill="url(#micShade)"/>
+      <rect x="118" y="112" width="84" height="12" fill="url(#micMetal)"/>
+      <rect x="118" y="124" width="84" height="46" fill="url(#micMetal)"/>
+      <rect x="118" y="124" width="84" height="46" fill="#000" opacity="0.25"/>
+    </g>
+    <rect x="118" y="18" width="84" height="152" rx="42" fill="none" stroke="#ffffff" stroke-opacity="0.16" stroke-width="1.5"/>
+    <circle class="led" cx="160" cy="142" r="3.5"/>
+    <rect x="148" y="152" width="24" height="2" rx="1" fill="#fff" opacity="0.18"/>
+    <path d="M 104 116 L 104 148 Q 104 206 160 206 Q 216 206 216 148 L 216 116" fill="none" stroke="url(#micMetal)" stroke-width="9" stroke-linecap="round"/>
+    <circle cx="104" cy="116" r="10" fill="url(#micMetal)" stroke="#000" stroke-opacity="0.35"/>
+    <circle cx="216" cy="116" r="10" fill="url(#micMetal)" stroke="#000" stroke-opacity="0.35"/>
+    <circle cx="104" cy="116" r="3.5" fill="#11151d"/>
+    <circle cx="216" cy="116" r="3.5" fill="#11151d"/>
+  </svg>`;
 }
 
 // ====================================================================== views: overview
 
-function heroCard(d, flow) {
+function deviceSwitcher(flow, current) {
+  const list = devices(flow).sort((a, b) => devTitle(a).localeCompare(devTitle(b)));
+  const label = flow === 'render' ? 'Switch output' : 'Switch input';
+  if (list.length < 2 && current) {
+    return `<div class="switcher"><div class="eyebrow">${icon('ArrowLeftRight', 12)} ${label}</div><span class="muted-text">This is the only active ${flow === 'render' ? 'output' : 'input'}. Connect or enable another device to switch.</span></div>`;
+  }
+  return `<div class="switcher">
+    <div class="eyebrow">${icon('ArrowLeftRight', 12)} ${label}</div>
+    <div class="dev-options">${list.map((d) => {
+      const cur = current && d.id === current.id;
+      return `<button class="dev-option ${cur ? 'current' : ''}" ${cur ? 'disabled' : `data-action="default" data-role="all" data-id="${esc(d.id)}"`} title="${cur ? 'Currently active' : 'Make this the active ' + (flow === 'render' ? 'output' : 'input')}">
+        <span class="opt-icon">${icon(ffIcon(d), 18)}</span>
+        <span class="opt-text"><b>${esc(devTitle(d))}</b><small>${esc(d.iface || '')} · ${esc(fmtLabel(d))}</small></span>
+        ${cur ? `<span class="opt-state">${icon('CircleCheck', 18)} Active</span>` : `<span class="opt-state go">Use ${icon('ChevronRight', 16)}</span>`}
+      </button>`;
+    }).join('')}</div>
+  </div>`;
+}
+
+function stageCard(d, flow) {
+  const isOut = flow === 'render';
+  const art = isOut ? speakerSvg() : micSvg();
   if (!d) {
-    return `<div class="card hero-card"><div class="empty">${icon(flow === 'render' ? 'Speaker' : 'Mic', 28)}<p>Nema podrazumevanog ${flow === 'render' ? 'izlaza' : 'ulaza'}</p></div></div>`;
+    return `<div class="card stage-card">
+      <div class="eyebrow">${isOut ? 'Active output' : 'Active input'}</div>
+      <div class="stage-art off">${art}</div>
+      <div class="stage-title"><h2>No ${isOut ? 'output' : 'input'} active</h2></div>
+      ${deviceSwitcher(flow, null)}
+    </div>`;
   }
   const v = Math.round((d.volume || 0) * 100);
   const chips = [`<span class="chip">${icon('AudioLines', 12)} ${esc(fmtLabel(d))}</span>`, `<span class="chip">${icon('Plug', 12)} ${esc(busLabel(d.bus))}</span>`];
   const vendors = [...new Map(apoChain(d).filter((a) => !a.ignored && a.cls !== 'win').map((a) => [a.vendor, a])).values()];
   vendors.forEach((a) => chips.push(`<span class="chip ${a.cls}">${icon('Sparkles', 12)} ${esc(a.vendor)}</span>`));
-  if (flow === 'capture' && v < 25 && !d.mute) chips.push(`<span class="chip warn">${icon('TriangleAlert', 12)} Nizak nivo mikrofona (${v}%)</span>`);
-  if (d.mute) chips.push(`<span class="chip bad">${icon('VolumeX', 12)} Utišano</span>`);
-  if (flow === 'capture' && !d.monitoring) chips.push(`<span class="chip">${icon('EyeOff', 12)} Merenje ulaza isključeno</span>`);
+  if (!isOut && v < 25 && !d.mute) chips.push(`<span class="chip warn">${icon('TriangleAlert', 12)} Low microphone level (${v}%)</span>`);
+  if (d.mute) chips.push(`<span class="chip bad">${icon('VolumeX', 12)} Muted</span>`);
+  if (!isOut && !d.monitoring) chips.push(`<span class="chip">${icon('EyeOff', 12)} Input metering off</span>`);
 
-  return `<div class="card hero-card is-default">
-    <div class="hero-top">
-      <div class="tile big" data-glow="d${d.key}">${icon(ffIcon(d), 28)}</div>
-      <div class="titles">
-        <div class="eyebrow">${icon('Star', 12)} ${flow === 'render' ? 'Podrazumevani izlaz' : 'Podrazumevani ulaz'}</div>
-        <h2>${esc(devTitle(d))}</h2>
-        <div class="sub">${esc(d.iface || '')}</div>
-      </div>
-      <div class="big-number">
-        <div class="v"><span data-bigpct="d${d.key}">${v}</span><small>%</small></div>
-        <div class="l">Jačina</div>
-        <div class="db" data-voldb="d${d.key}">${d.volumeDb != null ? d.volumeDb.toFixed(1) + ' dB' : ''}</div>
-      </div>
+  return `<div class="card stage-card is-default ${d.mute ? 'is-muted' : ''}" data-mutecard="d${d.key}">
+    <div class="stage-top">
+      <div class="eyebrow">${icon(isOut ? 'Speaker' : 'Mic', 12)} ${isOut ? 'Active output' : 'Active input'}</div>
+      <div class="stage-vol"><span class="readout" data-db="d${d.key}">-∞ dB</span></div>
     </div>
+    <div class="stage-art" data-glow="d${d.key}">${art}</div>
+    <div class="stage-title">
+      <h2>${esc(devTitle(d))}</h2>
+      <div class="sub">${esc(d.iface || '')}</div>
+    </div>
+    <div class="chips center">${chips.join('')}</div>
     <div>
-      <div class="level-line"><span>Nivo signala uživo</span><span class="readout" data-db="d${d.key}">-∞ dB</span></div>
       ${meterRows(d, 'lg')}
       ${scaleRow()}
     </div>
-    ${volRow('dev', d)}
-    <div class="chips">${chips.join('')}</div>
+    <div class="stage-volume">
+      ${volRow('dev', d)}
+      <div class="big-number"><div class="v"><span data-bigpct="d${d.key}">${v}</span><small>%</small></div><div class="db" data-voldb="d${d.key}">${d.volumeDb != null ? d.volumeDb.toFixed(1) + ' dB' : ''}</div></div>
+    </div>
+    ${deviceSwitcher(flow, d)}
   </div>`;
 }
 
 function chainView(d) {
-  if (!d) return '<div class="empty">Nema aktivnog izlaza</div>';
+  if (!d) return '<div class="empty">No active output</div>';
   const sess = sessionsOn(d.key).filter((s) => !s.system);
   const playing = sess.filter((s) => s.state === 1);
   const stack = sess.slice(0, 7).map((s) => {
@@ -293,38 +407,38 @@ function chainView(d) {
 
   const nodes = [];
   nodes.push(`<div class="node">
-    <div class="k">${icon('AppWindow', 12)} Izvori</div>
-    <div class="t">${playing.length} ${plural(playing.length, 'aplikacija svira', 'aplikacije sviraju', 'aplikacija svira')}</div>
-    <div class="app-stack">${stack || '<span class="muted-text">Nema otvorenih sesija</span>'}</div>
-    <div class="d">${esc(playing.map(sessName).slice(0, 3).join(', ')) || 'Trenutno tišina'}</div>
+    <div class="k">${icon('AppWindow', 12)} Sources</div>
+    <div class="t">${playing.length} ${plural(playing.length, 'app playing', 'apps playing')}</div>
+    <div class="app-stack">${stack || '<span class="muted-text">No open sessions</span>'}</div>
+    <div class="d">${esc(playing.map(sessName).slice(0, 3).join(', ')) || 'Currently silent'}</div>
   </div>`);
   nodes.push(`<div class="node">
     <div class="k">${icon('Combine', 12)} Windows audio engine</div>
-    <div class="t">Deljeni režim (shared)</div>
-    <div class="d">Sve aplikacije se miksuju u 32-bit float na ${d.rate ? d.rate / 1000 + ' kHz' : '-'}</div>
+    <div class="t">Shared mode</div>
+    <div class="d">All apps are mixed in 32-bit float at ${d.rate ? d.rate / 1000 + ' kHz' : '-'}</div>
   </div>`);
 
   const chain = apoChain(d);
   const effective = chain.filter((a) => !a.ignored);
   const items = chain.map((a) => {
     const slot = SLOT_INFO[a.slot] ? SLOT_INFO[a.slot][0] : a.slot;
-    const why = !a.ignored ? '' : d.sysFxDisabled === 1 ? 'poboljšanja isključena' : a.cls === 'eq' && eqLoaded() === false ? 'nije učitan' : 'verovatno ignorisan';
-    return `<div class="apo-item ${a.cls} ${a.ignored ? 'ignored' : ''}" title="${esc(slot)}${a.composite ? ', kompozitni slot' : ''}\n${esc(a.name || '')}\n${esc(a.dll || '')}">
+    const why = !a.ignored ? '' : d.sysFxDisabled === 1 ? 'enhancements off' : a.cls === 'eq' && eqLoaded() === false ? 'not loaded' : 'likely ignored';
+    return `<div class="apo-item ${a.cls} ${a.ignored ? 'ignored' : ''}" title="${esc(slot)}${a.composite ? ', composite slot' : ''}\n${esc(a.name || '')}\n${esc(a.dll || '')}">
       <span class="slot">${a.slot}${a.composite ? '+' : ''}</span><span class="nm">${esc(a.vendor)}</span>${why ? `<span class="why">${why}</span>` : ''}</div>`;
   });
   nodes.push(`<div class="node wide ${effective.some((a) => a.cls === 'eq') ? 'eq' : ''}">
-    <div class="k">${icon('Sparkles', 12)} Efekti (APO)</div>
-    <div class="t">${chain.length ? `${effective.length} od ${chain.length} se primenjuje` : 'Bez efekata'}</div>
-    ${chain.length ? `<div class="apo-list">${items.join('')}</div>` : '<div class="d">Zvuk ide direktno do drajvera</div>'}
+    <div class="k">${icon('Sparkles', 12)} Effects (APO)</div>
+    <div class="t">${chain.length ? `${effective.length} of ${chain.length} applied` : 'No effects'}</div>
+    ${chain.length ? `<div class="apo-list">${items.join('')}</div>` : '<div class="d">Audio goes straight to the driver</div>'}
   </div>`);
   nodes.push(`<div class="node out">
-    <div class="k">${icon(ffIcon(d), 12)} Hardver</div>
+    <div class="k">${icon(ffIcon(d), 12)} Hardware</div>
     <div class="t">${esc(devTitle(d))}</div>
     <div class="d">${esc(d.iface || '')}<br>${esc(fmtLabel(d))}</div>
   </div>`);
 
   const link = `<div class="link">${icon('ChevronRight', 16)}</div>`;
-  return `<div class="chain">${nodes.join(link)}</div>${eqNotice(d)}`;
+  return `<div class="chain">${nodes.join(link)}</div>`;
 }
 
 function eqNotice(d) {
@@ -333,44 +447,29 @@ function eqNotice(d) {
   const mine = st.perDev.find((p) => p.d.key === d.key);
   if (!mine) return '';
   if (st.loaded === true) {
-    return `<div class="notice ok">${icon('ShieldCheck', 16)}<div><b>Potvrđeno:</b> EqualizerAPO.dll je učitan u Windows audio engine (audiodg.exe), tvoj EQ se primenjuje.</div></div>`;
+    return `<div class="notice ok">${icon('ShieldCheck', 16)}<div><b>Confirmed:</b> EqualizerAPO.dll is loaded in the Windows audio engine (audiodg.exe), so your EQ is being applied.</div></div>`;
   }
   if (st.loaded === false) {
-    return `<div class="notice bad">${icon('TriangleAlert', 16)}<div><b>Equalizer APO nije učitan</b> u audio engine iako je registrovan na ovom uređaju. EQ trenutno ne utiče na zvuk. U Configurator-u (Device Selector) uključi "Troubleshooting options" i probaj drugi način instalacije, pa restartuj računar.
-      <div><button class="btn sm" data-action="open" data-target="eq-configurator">${icon('ExternalLink', 13)} Otvori Device Selector</button></div></div></div>`;
+    return `<div class="notice bad">${icon('TriangleAlert', 16)}<div><b>Equalizer APO is not loaded</b> in the audio engine even though it is registered on this device, so the EQ currently has no effect on the sound. In the Configurator (Device Selector), enable "Troubleshooting options", try a different install mode, then restart the computer.
+      <div><button class="btn sm" data-action="open" data-target="eq-configurator">${icon('ExternalLink', 13)} Open Device Selector</button></div></div></div>`;
   }
   if (mine.ignored) {
-    return `<div class="notice">${icon('TriangleAlert', 16)}<div><b>Moguće je da se Equalizer APO ne primenjuje.</b> Upisan je u jednostruke APO slotove (${mine.slots.join(', ')}), a Realtek drajver koristi kompozitne slotove, koje Windows tada koristi umesto jednostrukih. Pouzdana provera traži administratorska prava (čitanje modula učitanih u audiodg.exe).
-      <div><button class="btn sm" data-action="admin">${icon('Shield', 13)} Proveri kao administrator</button></div></div></div>`;
+    return `<div class="notice">${icon('TriangleAlert', 16)}<div><b>Equalizer APO might not be applied.</b> It is registered in the single APO slots (${mine.slots.join(', ')}), while the Realtek driver uses composite slots, which Windows then uses instead of the single ones. A reliable check needs administrator rights (reading the modules loaded in audiodg.exe).
+      <div><button class="btn sm" data-action="admin">${icon('Shield', 13)} Check as administrator</button></div></div></div>`;
   }
-  return `<div class="notice info">${icon('Info', 16)}<div>Equalizer APO je registrovan na ovom izlazu. Za potvrdu da je zaista učitan pokreni aplikaciju kao administrator.</div></div>`;
+  return `<div class="notice info">${icon('Info', 16)}<div>Equalizer APO is registered on this output. To confirm it is actually loaded, run the app as administrator.</div></div>`;
 }
 
 function viewOverview() {
-  const out = defaultDev('render');
-  const inp = defaultDev('capture');
-  const playing = sessions().filter((s) => s.state === 1 && !s.system);
-  const soft = detectSoftware().filter((x) => x.installed).length + (S.state && S.state.eqapo ? 1 : 0);
-  const stat = (ic, n, l, view) => `<button class="card stat" data-action="nav" data-view="${view}" style="cursor:pointer;text-align:left">
-      <div class="tile">${icon(ic, 20)}</div><div><div class="n">${n}</div><div class="l">${l}</div></div></button>`;
   return `
     <div class="page-head">
-      <div><h1>Pregled</h1><p>Šta se trenutno dešava sa zvukom na ovom računaru</p></div>
+      <div><h1>Overview</h1><p>Your active audio output and input. Pick another device below a card to switch.</p></div>
       <div class="actions">
-        <button class="btn" data-action="open" data-target="sound-settings">${icon('Settings2', 15)} Windows zvuk</button>
-        <button class="btn" data-action="open" data-target="volume-mixer">${icon('SlidersHorizontal', 15)} Mikser jačine</button>
+        <button class="btn" data-action="open" data-target="sound-settings">${icon('Settings2', 15)} Windows sound</button>
+        <button class="btn" data-action="open" data-target="volume-mixer">${icon('SlidersHorizontal', 15)} Volume mixer</button>
       </div>
     </div>
-    <div class="grid hero">${heroCard(out, 'render')}${heroCard(inp, 'capture')}</div>
-    <div class="section-title">Kako zvuk stiže do podrazumevanog izlaza</div>
-    <div class="card">${chainView(out)}</div>
-    <div class="section-title">Ukratko</div>
-    <div class="grid stats">
-      ${stat('Speaker', devices('render').length, plural(devices('render').length, 'Aktivan izlaz', 'Aktivna izlaza', 'Aktivnih izlaza'), 'outputs')}
-      ${stat('Mic', devices('capture').length, plural(devices('capture').length, 'Aktivan ulaz', 'Aktivna ulaza', 'Aktivnih ulaza'), 'inputs')}
-      ${stat('Activity', playing.length, plural(playing.length, 'Aplikacija trenutno svira', 'Aplikacije trenutno sviraju', 'Aplikacija trenutno svira'), 'apps')}
-      ${stat('Package', soft, plural(soft, 'Audio program pronađen', 'Audio programa pronađena', 'Audio programa pronađeno'), 'software')}
-    </div>`;
+    <div class="grid stage">${stageCard(defaultDev('render'), 'render')}${stageCard(defaultDev('capture'), 'capture')}</div>`;
 }
 
 // ====================================================================== views: devices
@@ -380,15 +479,15 @@ function deviceCard(d) {
   const comm = isDefault(d, 'comm');
   const sess = sessionsOn(d.key).filter((s) => !s.system);
   const badges = [];
-  if (def) badges.push(`<span class="chip accent">${icon('Star', 12)} Podrazumevani</span>`);
-  if (comm) badges.push(`<span class="chip accent">${icon('Phone', 12)} Komunikacija</span>`);
-  if (d.mute) badges.push(`<span class="chip bad">${icon('VolumeX', 12)} Utišano</span>`);
-  if (d.flow === 'capture' && d.volume < 0.25 && !d.mute) badges.push(`<span class="chip warn">${icon('TriangleAlert', 12)} Nizak nivo</span>`);
-  if (d.flow === 'capture' && !d.monitoring) badges.push(`<span class="chip">${icon('EyeOff', 12)} Merenje isključeno</span>`);
+  if (def) badges.push(`<span class="chip accent">${icon('Star', 12)} Default</span>`);
+  if (comm) badges.push(`<span class="chip accent">${icon('Phone', 12)} Communications</span>`);
+  if (d.mute) badges.push(`<span class="chip bad">${icon('VolumeX', 12)} Muted</span>`);
+  if (d.flow === 'capture' && d.volume < 0.25 && !d.mute) badges.push(`<span class="chip warn">${icon('TriangleAlert', 12)} Low level</span>`);
+  if (d.flow === 'capture' && !d.monitoring) badges.push(`<span class="chip">${icon('EyeOff', 12)} Metering off</span>`);
 
   const actions = [];
-  if (!def) actions.push(`<button class="btn sm" data-action="default" data-role="console" data-id="${esc(d.id)}" title="Postavi kao podrazumevani uređaj">${icon('Star', 13)} Podrazumevani</button>`);
-  if (!comm) actions.push(`<button class="btn sm icon-only" data-action="default" data-role="comm" data-id="${esc(d.id)}" title="Postavi kao uređaj za komunikaciju (pozivi, Discord...)">${icon('Phone', 13)}</button>`);
+  if (!def) actions.push(`<button class="btn sm" data-action="default" data-role="console" data-id="${esc(d.id)}" title="Set as the default device">${icon('Star', 13)} Set default</button>`);
+  if (!comm) actions.push(`<button class="btn sm icon-only" data-action="default" data-role="comm" data-id="${esc(d.id)}" title="Set as the communications device (calls, Discord...)">${icon('Phone', 13)}</button>`);
 
   return `<div class="card dev-card ${def ? 'is-default' : ''}">
     <div class="card-head">
@@ -401,20 +500,20 @@ function deviceCard(d) {
       <div class="dev-actions">${actions.join('')}</div>
     </div>
     <div>
-      <div class="level-line"><span>Nivo signala</span><span class="readout" data-db="d${d.key}">-∞ dB</span></div>
+      <div class="level-line"><span>Signal level</span><span class="readout" data-db="d${d.key}">-∞ dB</span></div>
       ${meterRows(d)}
     </div>
     ${volRow('dev', d)}
     <div class="divider"></div>
     <div class="kv">
       <div><div class="k">Format</div><div class="v">${esc(fmtLabel(d))}</div></div>
-      <div><div class="k">Veza</div><div class="v">${esc(busLabel(d.bus))}</div></div>
-      <div><div class="k">Tip</div><div class="v">${esc(ffLabel(d))}</div></div>
-      <div><div class="k">Poboljšanja zvuka</div><div class="v">${sysFxLabel(d)}</div></div>
+      <div><div class="k">Connection</div><div class="v">${esc(busLabel(d.bus))}</div></div>
+      <div><div class="k">Type</div><div class="v">${esc(ffLabel(d))}</div></div>
+      <div><div class="k">Audio enhancements</div><div class="v">${sysFxLabel(d)}</div></div>
     </div>
-    <div><div class="eyebrow">Efekti (APO lanac)</div><div class="chips">${apoChips(d)}</div></div>
-    <div><div class="eyebrow">Aplikacije na ovom ${d.flow === 'render' ? 'izlazu' : 'ulazu'}</div>
-      <div class="mini-apps">${sess.length ? sess.map(miniApp).join('') : '<span class="muted-text">Nijedna aplikacija trenutno ne koristi ovaj uređaj</span>'}</div>
+    <div><div class="eyebrow">Effects (APO chain)</div><div class="chips">${apoChips(d)}</div></div>
+    <div><div class="eyebrow">Apps on this ${d.flow === 'render' ? 'output' : 'input'}</div>
+      <div class="mini-apps">${sess.length ? sess.map(miniApp).join('') : '<span class="muted-text">No app is using this device right now</span>'}</div>
     </div>
   </div>`;
 }
@@ -422,9 +521,9 @@ function deviceCard(d) {
 function inactiveList(flow) {
   const list = devices(flow, false).filter((d) => d.state !== 1);
   if (!list.length) return '';
-  const stateLabel = (st) => (st === 2 ? 'Onemogućen' : st === 8 ? 'Nije priključen' : 'Nedostupan');
+  const stateLabel = (st) => (st === 2 ? 'Disabled' : st === 8 ? 'Unplugged' : 'Unavailable');
   return `<details style="margin-top:24px">
-    <summary class="section-title" style="margin:0 0 12px">${icon('ChevronRight', 14, 'chev')} Neaktivni uređaji (${list.length})</summary>
+    <summary class="section-title" style="margin:0 0 12px">${icon('ChevronRight', 14, 'chev')} Inactive devices (${list.length})</summary>
     <div class="inactive-list">${list
       .sort((a, b) => devTitle(a).localeCompare(devTitle(b)))
       .map((d) => `<div class="inactive-row">${icon(ffIcon(d), 16)}<span class="name">${esc(devTitle(d))}</span><span>${esc(d.iface || '')}</span><span class="chip" style="margin-left:auto">${stateLabel(d.state)}</span></div>`)
@@ -438,14 +537,14 @@ function viewDevices(flow) {
   const monitor = S.state ? S.state.inputMonitor : true;
   return `
     <div class="page-head">
-      <div><h1>${isOut ? 'Izlazi' : 'Ulazi'}</h1><p>${isOut ? 'Svi aktivni uređaji za reprodukciju, njihov format, efekti i aplikacije koje ih koriste' : 'Mikrofoni i ostali ulazi, nivoi i aplikacije koje snimaju'}</p></div>
+      <div><h1>${isOut ? 'Outputs' : 'Inputs'}</h1><p>${isOut ? 'All active playback devices, their format, effects and the apps using them' : 'Microphones and other inputs, their levels and the apps recording from them'}</p></div>
       <div class="actions">
-        ${isOut ? '' : `<label class="switch" title="Da bi Windows prijavio nivo ulaza, aplikacija drži otvoren strim na mikrofonu. Zbog toga se u traci zadataka vidi ikonica mikrofona."><input type="checkbox" data-setting="inputMonitor" ${monitor ? 'checked' : ''}><span class="track"></span>Merenje nivoa ulaza</label>`}
-        <button class="btn" data-action="open" data-target="${isOut ? 'mmsys' : 'mmsys-rec'}">${icon('ExternalLink', 15)} Kontrolna tabla zvuka</button>
+        ${isOut ? '' : `<label class="switch" title="To get an input level from Windows, the app keeps a stream open on the microphone. That is why the microphone icon shows in the taskbar."><input type="checkbox" data-setting="inputMonitor" ${monitor ? 'checked' : ''}><span class="track"></span>Input level metering</label>`}
+        <button class="btn" data-action="open" data-target="${isOut ? 'mmsys' : 'mmsys-rec'}">${icon('ExternalLink', 15)} Sound control panel</button>
       </div>
     </div>
-    ${!isOut && monitor ? `<div class="notice info" style="margin:0 0 18px">${icon('Info', 16)}<div>Dok je merenje uključeno, Windows prikazuje da NenadAudio koristi mikrofon. Zvuk se ne snima i ne čuva, koristi se samo za prikaz nivoa.</div></div>` : ''}
-    ${list.length ? `<div class="grid two">${list.map(deviceCard).join('')}</div>` : `<div class="empty">Nema aktivnih ${isOut ? 'izlaza' : 'ulaza'}</div>`}
+    ${!isOut && monitor ? `<div class="notice info" style="margin:0 0 18px">${icon('Info', 16)}<div>While metering is on, Windows shows that NenadAudio is using the microphone. No audio is recorded or saved; it is only used to display the level.</div></div>` : ''}
+    ${list.length ? `<div class="grid two">${list.map(deviceCard).join('')}</div>` : `<div class="empty">No active ${isOut ? 'outputs' : 'inputs'}</div>`}
     ${inactiveList(flow)}`;
 }
 
@@ -457,7 +556,7 @@ function appRow(s) {
   return `<div class="app-row ${s.state === 1 ? '' : 'inactive'}">
     ${sessTile(s)}
     <div style="min-width:0"><div class="name">${esc(sessName(s))}</div><div class="meta">${esc(meta || 'Windows')}</div></div>
-    <div>${s.state === 1 ? '<span class="chip ok"><span class="pulse-dot"></span>Aktivna</span>' : '<span class="chip">Tiho</span>'}</div>
+    <div>${s.state === 1 ? '<span class="chip ok"><span class="pulse-dot"></span>Active</span>' : '<span class="chip">Silent</span>'}</div>
     <div>${meterEl('s' + s.key, 'max', 'sm')}</div>
     ${volRow('sess', s)}
   </div>`;
@@ -469,18 +568,18 @@ function viewApps() {
     .filter((g) => g.list.length);
   return `
     <div class="page-head">
-      <div><h1>Aplikacije</h1><p>Koja aplikacija koristi koji izlaz ili ulaz, i koliko je glasna</p></div>
+      <div><h1>Apps</h1><p>Which app uses which output or input, and how loud it is</p></div>
       <div class="actions">
-        <label class="switch"><input type="checkbox" data-toggle="inactive" ${S.showInactiveApps ? 'checked' : ''}><span class="track"></span>Prikaži i tihe sesije</label>
-        <button class="btn" data-action="open" data-target="volume-mixer">${icon('ExternalLink', 15)} Windows mikser</button>
+        <label class="switch"><input type="checkbox" data-toggle="inactive" ${S.showInactiveApps ? 'checked' : ''}><span class="track"></span>Show silent sessions</label>
+        <button class="btn" data-action="open" data-target="volume-mixer">${icon('ExternalLink', 15)} Windows mixer</button>
       </div>
     </div>
     ${groups.length ? groups.map((g) => `<div class="app-group">
       <div class="app-group-head">${icon(ffIcon(g.d), 16)}<strong>${esc(devTitle(g.d))}</strong><span>${esc(g.d.iface || '')}</span>
-        <span class="chip" style="margin-left:4px">${g.d.flow === 'render' ? 'Izlaz' : 'Ulaz'}</span>
-        ${isDefault(g.d) ? `<span class="chip accent">${icon('Star', 12)} Podrazumevani</span>` : ''}</div>
+        <span class="chip" style="margin-left:4px">${g.d.flow === 'render' ? 'Output' : 'Input'}</span>
+        ${isDefault(g.d) ? `<span class="chip accent">${icon('Star', 12)} Default</span>` : ''}</div>
       <div class="app-list">${g.list.map(appRow).join('')}</div>
-    </div>`).join('') : '<div class="empty">Nijedna aplikacija trenutno nema audio sesiju</div>'}`;
+    </div>`).join('') : '<div class="empty">No app has an audio session right now</div>'}`;
 }
 
 // ====================================================================== views: software
@@ -507,7 +606,6 @@ function eqChart(eq) {
     <linearGradient id="eqStroke" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#38bdf8"/><stop offset="1" stop-color="#a78bfa"/></linearGradient>
     <linearGradient id="eqFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#38bdf8" stop-opacity="0.28"/><stop offset="1" stop-color="#a78bfa" stop-opacity="0.02"/></linearGradient>
   </defs>`);
-  // grid
   for (let dec = 10; dec <= 10000; dec *= 10) {
     for (let m = 1; m <= 9; m++) {
       const f = dec * m;
@@ -550,7 +648,7 @@ function filterTable(eq) {
       <td class="num">${f.q != null ? f.q : f.bw != null ? f.bw + ' oct' : '-'}</td>
     </tr>`).join('');
   return `<table class="ftable">
-    <thead><tr><th>#</th><th>Tip</th><th class="num">Frekvencija</th><th class="num">Gain</th><th class="num">Q</th></tr></thead>
+    <thead><tr><th>#</th><th>Type</th><th class="num">Frequency</th><th class="num">Gain</th><th class="num">Q</th></tr></thead>
     <tbody>
       <tr><td>${icon('Volume2', 13)}</td><td><span class="type-tag">PREAMP</span></td><td class="num">-</td><td class="num ${pre < 0 ? 'gain-neg' : pre > 0 ? 'gain-pos' : ''}">${(pre > 0 ? '+' : '') + pre.toFixed(1)} dB</td><td class="num">-</td></tr>
       ${rows}
@@ -565,59 +663,60 @@ function eqCard() {
   const prog = eqProgram();
   const main = eq && eq.files[0];
   const chips = [];
-  st.perDev.forEach((p) => chips.push(`<span class="chip ${p.ignored ? 'warn' : 'eq'}">${icon(ffIcon(p.d), 12)} ${esc(devTitle(p.d))} · ${esc(p.d.iface || '')}${p.d.state !== 1 ? ' (neaktivan)' : ''}</span>`));
-  if (!st.perDev.length) chips.push(`<span class="chip warn">${icon('TriangleAlert', 12)} Nije instaliran ni na jednom uređaju</span>`);
-  if (st.loaded === true) chips.push(`<span class="chip ok">${icon('ShieldCheck', 12)} Učitan u audio engine</span>`);
-  else if (st.loaded === false) chips.push(`<span class="chip bad">${icon('TriangleAlert', 12)} Nije učitan u audio engine</span>`);
-  else chips.push(`<span class="chip">${icon('Shield', 12)} Učitavanje nije provereno</span>`);
+  st.perDev.forEach((p) => chips.push(`<span class="chip ${p.ignored ? 'warn' : 'eq'}">${icon(ffIcon(p.d), 12)} ${esc(devTitle(p.d))} · ${esc(p.d.iface || '')}${p.d.state !== 1 ? ' (inactive)' : ''}</span>`));
+  if (!st.perDev.length) chips.push(`<span class="chip warn">${icon('TriangleAlert', 12)} Not installed on any device</span>`);
+  if (st.loaded === true) chips.push(`<span class="chip ok">${icon('ShieldCheck', 12)} Loaded in audio engine</span>`);
+  else if (st.loaded === false) chips.push(`<span class="chip bad">${icon('TriangleAlert', 12)} Not loaded in audio engine</span>`);
+  else chips.push(`<span class="chip">${icon('Shield', 12)} Loading not verified</span>`);
   if (eq) {
     const pre = eq.preamps.reduce((a, p) => a + p.gain, 0);
+    const n = eq.filters.filter((f) => f.on).length;
     chips.push(`<span class="chip">Preamp ${pre.toFixed(1)} dB</span>`);
-    chips.push(`<span class="chip">${eq.filters.filter((f) => f.on).length} aktivnih filtera</span>`);
+    chips.push(`<span class="chip">${n} active ${plural(n, 'filter', 'filters')}</span>`);
     if (eq.devices.length) chips.push(`<span class="chip warn">Device: ${esc(eq.devices.join(', '))}</span>`);
   }
   const defOut = defaultDev('render');
   const notice = defOut && st.perDev.some((p) => p.d.key === defOut.key)
     ? eqNotice(defOut)
-    : `<div class="notice">${icon('Info', 16)}<div>Equalizer APO nije instaliran na trenutno podrazumevanom izlazu${defOut ? ` (<b>${esc(devTitle(defOut))}</b>)` : ''}, pa ne utiče na zvuk koji ide tamo.</div></div>`;
+    : `<div class="notice">${icon('Info', 16)}<div>Equalizer APO is not installed on the current default output${defOut ? ` (<b>${esc(devTitle(defOut))}</b>)` : ''}, so it does not affect the audio going there.</div></div>`;
 
   return `<div class="card eq-card">
     <div class="card-head">
       <div class="tile big" style="background:linear-gradient(135deg, rgba(244,114,182,0.22), rgba(167,139,250,0.16));color:#fbcfe8">${icon('AudioWaveform', 26)}</div>
       <div class="titles">
-        <div class="eyebrow">Sistemski ekvilajzer (APO)</div>
+        <div class="eyebrow">System-wide equalizer (APO)</div>
         <h3 style="font-size:20px">Equalizer APO <span style="color:var(--dim);font-weight:400;font-size:14px">${prog && prog.v ? 'v' + esc(prog.v) : ''}</span></h3>
-        <div class="sub">${esc(st.eq.configPath || '')}\\config.txt${main ? ' · izmenjen ' + new Date(main.modified).toLocaleString('sr-Latn-RS') : ''}</div>
+        <div class="sub">${esc(st.eq.configPath || '')}\\config.txt${main ? ' · modified ' + new Date(main.modified).toLocaleString('en-GB') : ''}</div>
         <div class="chips" style="margin-top:10px">${chips.join('')}</div>
       </div>
       <div class="dev-actions">
         <button class="btn primary" data-action="open" data-target="eq-editor">${icon('SlidersHorizontal', 15)} Editor</button>
-        <button class="btn" data-action="open" data-target="eq-configurator" title="Izbor uređaja na kojima je Equalizer APO instaliran">${icon('Settings2', 15)} Uređaji</button>
-        <button class="btn icon-only" data-action="open" data-target="eq-folder" title="Otvori folder sa konfiguracijom">${icon('FolderOpen', 15)}</button>
+        <button class="btn" data-action="open" data-target="eq-configurator" title="Choose the devices Equalizer APO is installed on">${icon('Settings2', 15)} Devices</button>
+        <button class="btn icon-only" data-action="open" data-target="eq-folder" title="Open the configuration folder">${icon('FolderOpen', 15)}</button>
       </div>
     </div>
     ${notice}
     ${eq ? `<div class="eq-layout">
       <div class="chart-wrap">${eqChart(eq)}
         <div class="chart-legend">
-          <span><i style="background:linear-gradient(90deg,#38bdf8,#a78bfa)"></i>Kriva filtera</span>
-          <span><i style="background:repeating-linear-gradient(90deg,#94a3b8 0 4px,transparent 4px 7px)"></i>Sa preamp-om (stvarni nivo)</span>
-          <span>Frekvencijski odziv izračunat iz config.txt (48 kHz)</span>
+          <span><i style="background:linear-gradient(90deg,#38bdf8,#a78bfa)"></i>Filter curve</span>
+          <span><i style="background:repeating-linear-gradient(90deg,#94a3b8 0 4px,transparent 4px 7px)"></i>With preamp (actual level)</span>
+          <span>Frequency response computed from config.txt (48 kHz)</span>
         </div>
       </div>
       <div>${filterTable(eq)}
-        ${eq.other.length ? `<div class="eyebrow" style="margin-top:16px">Ostale komande</div><div class="chips">${eq.other.map((o) => `<span class="chip">${esc(o.line)}</span>`).join('')}</div>` : ''}
+        ${eq.other.length ? `<div class="eyebrow" style="margin-top:16px">Other commands</div><div class="chips">${eq.other.map((o) => `<span class="chip">${esc(o.line)}</span>`).join('')}</div>` : ''}
         ${eq.errors.length ? `<div class="notice bad">${icon('TriangleAlert', 16)}<div>${eq.errors.map(esc).join('<br>')}</div></div>` : ''}
       </div>
-    </div>` : '<div class="empty" style="margin-top:16px">Učitavam konfiguraciju...</div>'}
+    </div>` : '<div class="empty" style="margin-top:16px">Loading configuration...</div>'}
   </div>`;
 }
 
 function softCard(x) {
   const { c } = x;
   const chips = [];
-  if (x.installed) chips.push(`<span class="chip">${icon('Package', 12)} Instaliran${x.version ? ' v' + esc(x.version) : ''}</span>`);
-  if (x.running) chips.push(`<span class="chip ok"><span class="pulse-dot"></span>Pokrenut</span>`);
+  if (x.installed) chips.push(`<span class="chip">${icon('Package', 12)} Installed${x.version ? ' v' + esc(x.version) : ''}</span>`);
+  if (x.running) chips.push(`<span class="chip ok"><span class="pulse-dot"></span>Running</span>`);
   const where = [];
   const byDev = new Map();
   x.sess.forEach((s) => {
@@ -629,11 +728,11 @@ function softCard(x) {
   for (const [k, e] of byDev) {
     const d = devByKey(k);
     if (!d) continue;
-    where.push(`<div class="where-row">${icon(d.flow === 'render' ? 'Speaker' : 'Mic', 14)}<span>${d.flow === 'render' ? 'Izlaz' : 'Ulaz'}: <b>${esc(devTitle(d))}</b></span>${e.active ? '<span class="chip ok" style="margin-left:auto"><span class="pulse-dot"></span>aktivno</span>' : '<span class="chip" style="margin-left:auto">tiho</span>'}</div>`);
+    where.push(`<div class="where-row">${icon(d.flow === 'render' ? 'Speaker' : 'Mic', 14)}<span>${d.flow === 'render' ? 'Output' : 'Input'}: <b>${esc(devTitle(d))}</b></span>${e.active ? '<span class="chip ok" style="margin-left:auto"><span class="pulse-dot"></span>active</span>' : '<span class="chip" style="margin-left:auto">silent</span>'}</div>`);
   }
   x.apoDevs.forEach((d) => {
     const used = apoChain(d).filter((a) => c.apo.test(`${a.name || ''} ${a.dll || ''}`));
-    where.push(`<div class="where-row">${icon('Sparkles', 14)}<span>Efekti na: <b>${esc(devTitle(d))}</b></span><span class="chip rtk" style="margin-left:auto">${used.map((a) => a.slot).join(' · ')}</span></div>`);
+    where.push(`<div class="where-row">${icon('Sparkles', 14)}<span>Effects on: <b>${esc(devTitle(d))}</b></span><span class="chip rtk" style="margin-left:auto">${used.map((a) => a.slot).join(' · ')}</span></div>`);
   });
   return `<div class="card soft-card">
     <div class="card-head">
@@ -642,8 +741,8 @@ function softCard(x) {
     </div>
     <div class="chips">${chips.join('')}</div>
     <p>${esc(c.desc)}</p>
-    ${where.length ? `<div class="where">${where.join('')}</div>` : '<span class="muted-text">Trenutno ne koristi nijedan audio uređaj</span>'}
-    ${c.open ? `<div class="foot"><button class="btn sm" data-action="open" data-target="${c.open}">${icon('ExternalLink', 13)} Otvori</button></div>` : ''}
+    ${where.length ? `<div class="where">${where.join('')}</div>` : '<span class="muted-text">Not using any audio device right now</span>'}
+    ${c.open ? `<div class="foot"><button class="btn sm" data-action="open" data-target="${c.open}">${icon('ExternalLink', 13)} Open</button></div>` : ''}
   </div>`;
 }
 
@@ -654,15 +753,18 @@ function viewSoftware() {
     .join('');
   return `
     <div class="page-head">
-      <div><h1>Softver i efekti</h1><p>Audio programi na ovom računaru, gde su aktivni i kako menjaju zvuk</p></div>
-      <div class="actions">${S.state && !S.state.admin ? `<button class="btn" data-action="admin">${icon('Shield', 15)} Proveri kao administrator</button>` : ''}</div>
+      <div><h1>Software &amp; effects</h1><p>Audio programs on this computer, where they are active and how they change the sound</p></div>
+      <div class="actions">${S.state && !S.state.admin ? `<button class="btn" data-action="admin">${icon('Shield', 15)} Check as administrator</button>` : ''}</div>
     </div>
+    <div class="section-title" style="margin-top:0">How audio reaches the active output</div>
+    <div class="card">${chainView(defaultDev('render'))}</div>
+    <div class="section-title">Equalizer</div>
     ${eqCard()}
-    <div class="section-title">Efekti (APO) po uređaju</div>
+    <div class="section-title">Effects (APO) per device</div>
     <div class="inactive-list">${devRows}</div>
-    <div class="notice info" style="margin-top:10px">${icon('Info', 16)}<div>APO (Audio Processing Object) su efekti koje Windows učitava u audio engine za svaki uređaj. <b>SFX</b> se primenjuje po strimu, <b>MFX</b> po režimu, <b>EFX</b> na ceo uređaj posle miksa. Oznaka <b>+</b> znači kompozitni (višestruki) slot. Precrtani efekti se verovatno ne primenjuju.</div></div>
-    <div class="section-title">Pronađen audio softver</div>
-    ${soft.length ? `<div class="grid soft">${soft.map(softCard).join('')}</div>` : '<div class="empty">Skeniram instalirane programe...</div>'}`;
+    <div class="notice info" style="margin-top:10px">${icon('Info', 16)}<div>APOs (Audio Processing Objects) are effects Windows loads into the audio engine for each device. <b>SFX</b> is applied per stream, <b>MFX</b> per mode, <b>EFX</b> to the whole device after mixing. A <b>+</b> marks a composite (multi-APO) slot. Struck-through effects are most likely not applied.</div></div>
+    <div class="section-title">Audio software found</div>
+    ${soft.length ? `<div class="grid soft">${soft.map(softCard).join('')}</div>` : '<div class="empty">Scanning installed programs...</div>'}`;
 }
 
 // ====================================================================== rendering
@@ -691,7 +793,7 @@ function isDragging() {
 function render(force = false) {
   renderChrome();
   if (!S.state) {
-    $('#view').innerHTML = `<div class="empty" style="margin-top:80px">${icon('RefreshCw', 26)}<p>Povezujem se sa Windows audio sistemom...</p></div>`;
+    $('#view').innerHTML = `<div class="empty" style="margin-top:80px">${icon('RefreshCw', 26)}<p>Connecting to the Windows audio system...</p></div>`;
     return;
   }
   const sig = signature();
@@ -701,8 +803,7 @@ function render(force = false) {
     const openDetails = $$('details', main).map((d) => d.open);
     main.innerHTML = `<div class="${force ? 'fade-in' : ''}">${VIEWS[S.view]()}</div>`;
     $$('details', main).forEach((d, i) => { if (openDetails[i]) d.open = true; });
-    if (!force) main.scrollTop = scroll;
-    else main.scrollTop = 0;
+    main.scrollTop = force ? 0 : scroll;
     S.sig = sig;
     collectMeters();
   }
@@ -713,7 +814,7 @@ function renderChrome() {
   const live = $('#live');
   const n = allDevices().filter((d) => d.state === 1).length;
   live.classList.toggle('on', S.helper && !!S.state);
-  $('#live-text').textContent = S.helper && S.state ? `Uživo · ${n} aktivnih uređaja` : 'Povezivanje...';
+  $('#live-text').textContent = S.helper && S.state ? `Live · ${n} active ${plural(n, 'device', 'devices')}` : 'Connecting...';
 
   $('#count-outputs').textContent = S.state ? devices('render').length : '';
   $('#count-inputs').textContent = S.state ? devices('capture').length : '';
@@ -724,10 +825,10 @@ function renderChrome() {
   const admin = S.state && S.state.admin;
   const loaded = eqLoaded();
   $('#side-status').innerHTML = `
-    <div class="row">${icon('Activity', 14)}<span>Audio servis: ${S.helper ? '<span class="ok-text">povezan</span>' : '<span class="warn-text">ponovo pokrećem</span>'}</span></div>
-    <div class="row">${icon('Shield', 14)}<span>Prava: ${admin ? '<span class="ok-text">administrator</span>' : 'standardni korisnik'}</span></div>
-    ${S.state && S.state.eqapo ? `<div class="row">${icon('AudioWaveform', 14)}<span>Equalizer APO: ${loaded === true ? '<span class="ok-text">učitan</span>' : loaded === false ? '<span class="warn-text">nije učitan</span>' : 'nije provereno'}</span></div>` : ''}
-    ${S.state && !admin ? `<button class="btn sm" data-action="admin" style="justify-content:center">${icon('Shield', 13)} Pokreni kao administrator</button>` : ''}`;
+    <div class="row">${icon('Activity', 14)}<span>Audio service: ${S.helper ? '<span class="ok-text">connected</span>' : '<span class="warn-text">restarting</span>'}</span></div>
+    <div class="row">${icon('Shield', 14)}<span>Rights: ${admin ? '<span class="ok-text">administrator</span>' : 'standard user'}</span></div>
+    ${S.state && S.state.eqapo ? `<div class="row">${icon('AudioWaveform', 14)}<span>Equalizer APO: ${loaded === true ? '<span class="ok-text">loaded</span>' : loaded === false ? '<span class="warn-text">not loaded</span>' : 'not verified'}</span></div>` : ''}
+    ${S.state && !admin ? `<button class="btn sm" data-action="admin" style="justify-content:center">${icon('Shield', 13)} Run as administrator</button>` : ''}`;
 }
 
 // Updates values that change often without rebuilding the DOM.
@@ -755,6 +856,10 @@ function patch() {
   for (const el of $$('[data-voldb]')) {
     const o = lookup(el.dataset.voldb);
     if (o && o.volumeDb != null) el.textContent = o.volumeDb.toFixed(1) + ' dB';
+  }
+  for (const el of $$('[data-mutecard]')) {
+    const o = lookup(el.dataset.mutecard);
+    if (o) el.classList.toggle('is-muted', !!o.mute);
   }
   for (const el of $$('[data-mute]')) {
     const o = lookup(el.dataset.mute);
@@ -835,7 +940,9 @@ function frame(now) {
   }
   for (const g of glowEls) {
     const e = M.get(g.key);
-    g.el.style.setProperty('--lvl', (toPos(e ? maxOf(e.v) : 0) ** 2).toFixed(3));
+    const p = toPos(e ? maxOf(e.v) : 0);
+    g.el.style.setProperty('--lvl', (p * p).toFixed(3));
+    g.el.style.setProperty('--lv', p.toFixed(3));
   }
   requestAnimationFrame(frame);
 }
@@ -879,6 +986,7 @@ function bindEvents() {
     } else if (a === 'admin') {
       window.audio.relaunchAsAdmin();
     } else if (a === 'default') {
+      b.classList.add('pending');
       window.audio.cmd(`default ${b.dataset.role} ${b.dataset.id}`);
     } else if (a === 'mute') {
       const kind = b.dataset.kind;

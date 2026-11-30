@@ -19,8 +19,8 @@ const src = rel('native', 'AudioHelper.cs');
 const exe = rel('native', 'AudioHelper.exe');
 if (newer(src, exe)) {
   const csc = path.join(process.env.WINDIR || 'C:\\Windows', 'Microsoft.NET', 'Framework64', 'v4.0.30319', 'csc.exe');
-  if (!fs.existsSync(csc)) throw new Error('csc.exe nije pronadjen: ' + csc);
-  console.log('[prepare] kompajliram AudioHelper.exe');
+  if (!fs.existsSync(csc)) throw new Error('csc.exe not found: ' + csc);
+  console.log('[prepare] compiling AudioHelper.exe');
   execFileSync(csc, ['/nologo', '/optimize+', '/platform:x64', '/target:exe', '/out:' + exe, '/r:System.Drawing.dll', src], { stdio: 'inherit' });
 }
 
@@ -33,7 +33,7 @@ fs.copyFileSync(rel('node_modules', 'lucide', 'dist', 'umd', 'lucide.min.js'), p
 const iconPng = rel('build', 'icon.png');
 if (!fs.existsSync(iconPng)) {
   fs.mkdirSync(rel('build'), { recursive: true });
-  console.log('[prepare] crtam build/icon.png');
+  console.log('[prepare] drawing build/icon.png');
   execFileSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', rel('scripts', 'make-icon.ps1'), iconPng], { stdio: 'inherit' });
 }
-console.log('[prepare] gotovo');
+console.log('[prepare] done');

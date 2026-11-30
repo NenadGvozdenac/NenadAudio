@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, screen } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const readline = require('readline');
@@ -169,11 +169,13 @@ function relaunchAsAdmin() {
 // ------------------------------------------------------------------ window
 
 function createWindow() {
+  const area = screen.getPrimaryDisplay().workAreaSize;
   win = new BrowserWindow({
-    width: 1340,
-    height: 880,
-    minWidth: 1060,
-    minHeight: 700,
+    width: Math.min(1680, Math.round(area.width * 0.92)),
+    height: Math.min(1050, Math.round(area.height * 0.92)),
+    minWidth: 1100,
+    minHeight: 720,
+    center: true,
     show: false,
     backgroundColor: '#0a0c11',
     title: 'NenadAudio',
@@ -202,7 +204,7 @@ async function captureViews(dir) {
   await wait(5000);
   for (const view of ['overview', 'outputs', 'inputs', 'apps', 'software']) {
     await win.webContents.executeJavaScript(`go('${view}')`);
-    await wait(1500);
+    await wait(2500);
     const img = await win.webContents.capturePage();
     fs.writeFileSync(path.join(dir, `${view}.png`), img.toPNG());
     const full = await win.webContents.executeJavaScript(`document.getElementById('view').scrollHeight`);
@@ -214,6 +216,9 @@ async function captureViews(dir) {
   }
   app.quit();
 }
+
+// Screenshot runs use their own profile so they work while the normal app is open.
+if (process.env.NENAD_SHOTS) app.setPath('userData', path.join(process.env.NENAD_SHOTS, 'profile'));
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();
