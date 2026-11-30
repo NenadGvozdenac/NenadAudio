@@ -26,7 +26,10 @@ Requires Windows 10/11 x64 and Node.js 20 or newer.
 ```bash
 npm install
 npm start          # compiles the helper, copies icons and starts the app
-npm run dist       # builds a portable dist/NenadAudio-<version>.exe
+npm run dist           # builds the installer dist/NenadAudio-Setup-<version>.exe
+npm run dist:portable  # builds a single portable exe instead
 ```
+
+The installer lets you choose the install folder, creates Start menu and desktop shortcuts, and registers an uninstaller in Windows Settings > Apps.
 
 Shortcuts: `Ctrl+1` to `Ctrl+5` switch pages.

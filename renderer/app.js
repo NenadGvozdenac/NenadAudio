@@ -26,7 +26,7 @@ const S = {
   eq: null,
   view: 'overview',
   helper: false,
-  showInactiveApps: true,
+  showInactiveApps: false,
   sig: '',
 };
 
