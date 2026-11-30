@@ -944,8 +944,7 @@ function viewBatteries() {
       <div class="actions"><button class="btn" data-action="open" data-target="bluetooth">${icon('Bluetooth', 15)} Bluetooth settings</button></div>
     </div>
     ${notes.join('')}
-    ${list.length ? `<div class="grid bats">${list.map(batteryCard).join('')}</div>` : '<div class="empty">No wireless devices with a battery found</div>'}
-    <div class="notice info" style="margin-top:18px">${icon('Info', 16)}<div>Sources: Logitech devices through the local G HUB service, Bluetooth devices through Windows. Devices on other 2.4 GHz receivers only show up if their maker exposes the battery level to the computer.</div></div>`;
+    ${list.length ? `<div class="grid bats">${list.map(batteryCard).join('')}</div>` : '<div class="empty">No wireless devices with a battery found</div>'}`;
 }
 
 function sideBatteries() {
