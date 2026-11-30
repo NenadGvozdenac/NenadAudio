@@ -25,6 +25,7 @@ Requires Windows 10/11 x64 and Node.js 20 or newer.
 
 ```bash
 npm install
+npm run dev        # development mode, see below
 npm start          # compiles the helper, copies icons and starts the app
 npm run dist           # builds the installer dist/NenadAudio-Setup-<version>.exe
 npm run dist:portable  # builds a single portable exe instead
@@ -32,4 +33,16 @@ npm run dist:portable  # builds a single portable exe instead
 
 The installer lets you choose the install folder, creates Start menu and desktop shortcuts, and registers an uninstaller in Windows Settings > Apps.
 
-Shortcuts: `Ctrl+1` to `Ctrl+5` switch pages.
+### Development mode
+
+`npm run dev` starts the app and keeps watching the source:
+
+- `renderer/*` (UI, styles): the window reloads in place
+- `main.js`, `preload.js`, `lib/*`: the app restarts
+- `native/AudioHelper.cs`: the helper is recompiled and the app restarts
+
+`F12` opens DevTools and `Ctrl+R` reloads the window. The dev build uses its own profile, so it runs next to the installed app. Close the window or press `Ctrl+C` to stop.
+
+The app is not run in Docker: it needs the Windows audio engine, the registry, a desktop session and local services such as G HUB, none of which a container can reach.
+
+Shortcuts: `Ctrl+1` to `Ctrl+6` switch pages.

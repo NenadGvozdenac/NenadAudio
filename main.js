@@ -266,6 +266,36 @@ function relaunchAsAdmin() {
   });
 }
 
+// ------------------------------------------------------------------ development mode
+// npm run dev sets NENAD_DEV: the renderer reloads itself when files in renderer/ change,
+// F12 toggles DevTools and Ctrl+R reloads. scripts/dev.js restarts the whole app for other files.
+
+const DEV = !!process.env.NENAD_DEV;
+
+function enableDevTools() {
+  let timer = null;
+  fs.watch(path.join(__dirname, 'renderer'), { recursive: true }, (_e, file) => {
+    if (file && /vendor[\\/]/.test(file)) return;
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      if (win && !win.isDestroyed()) {
+        console.log(`[dev] ${file} changed, reloading window`);
+        win.webContents.reloadIgnoringCache();
+      }
+    }, 150);
+  });
+  win.webContents.on('before-input-event', (event, input) => {
+    if (input.type !== 'keyDown') return;
+    if (input.key === 'F12') {
+      win.webContents.toggleDevTools();
+      event.preventDefault();
+    } else if (input.control && input.key.toLowerCase() === 'r') {
+      win.webContents.reloadIgnoringCache();
+      event.preventDefault();
+    }
+  });
+}
+
 // ------------------------------------------------------------------ window
 
 function createWindow() {
@@ -278,7 +308,7 @@ function createWindow() {
     center: true,
     show: false,
     backgroundColor: '#0a0c11',
-    title: 'NenadAudio',
+    title: DEV ? 'NenadAudio (dev)' : 'NenadAudio',
     icon: path.join(__dirname, 'build', 'icon.png'),
     titleBarStyle: 'hidden',
     titleBarOverlay: { color: '#0a0c11', symbolColor: '#9aa4b2', height: 44 },
@@ -293,6 +323,7 @@ function createWindow() {
   win.once('ready-to-show', () => win.show());
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
+  if (DEV) enableDevTools();
   if (process.env.NENAD_SHOTS) captureViews(process.env.NENAD_SHOTS);
 }
 
@@ -324,6 +355,8 @@ async function captureViews(dir) {
 
 // Screenshot runs use their own profile so they work while the normal app is open.
 if (process.env.NENAD_SHOTS) app.setPath('userData', path.join(process.env.NENAD_SHOTS, 'profile'));
+// The dev build gets its own profile so it can run next to the installed app.
+else if (DEV) app.setPath('userData', path.join(app.getPath('appData'), 'NenadAudio-dev'));
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();
