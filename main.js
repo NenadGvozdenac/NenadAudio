@@ -18,7 +18,7 @@ let eqDebounce = null;
 // ------------------------------------------------------------------ settings
 
 const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
-let settings = { inputMonitor: true };
+let settings = { inputMonitor: false };
 
 function loadSettings() {
   try {

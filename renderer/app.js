@@ -378,7 +378,7 @@ function stageCard(d, flow) {
   vendors.forEach((a) => chips.push(`<span class="chip ${a.cls}">${icon('Sparkles', 12)} ${esc(a.vendor)}</span>`));
   if (!isOut && v < 25 && !d.mute) chips.push(`<span class="chip warn">${icon('TriangleAlert', 12)} Low microphone level (${v}%)</span>`);
   if (d.mute) chips.push(`<span class="chip bad">${icon('VolumeX', 12)} Muted</span>`);
-  if (!isOut && !d.monitoring) chips.push(`<span class="chip">${icon('EyeOff', 12)} Input metering off</span>`);
+  if (!isOut && !d.monitoring) chips.push(`<button class="chip chip-btn" data-action="inputmon-on" title="Show the live microphone level. Windows will show the microphone as in use while this is on.">${icon('EyeOff', 12)} Input metering off · turn on</button>`);
 
   return `<div class="card stage-card is-default ${d.mute ? 'is-muted' : ''}" data-mutecard="d${d.key}">
     <div class="stage-top">
@@ -608,7 +608,7 @@ function inactiveList(flow) {
 function viewDevices(flow) {
   const list = devices(flow).sort((a, b) => isDefault(b) - isDefault(a) || devTitle(a).localeCompare(devTitle(b)));
   const isOut = flow === 'render';
-  const monitor = S.state ? S.state.inputMonitor : true;
+  const monitor = S.state ? S.state.inputMonitor : false;
   return `
     <div class="page-head">
       <div><h1>${isOut ? 'Outputs' : 'Inputs'}</h1><p>${isOut ? 'All active playback devices, their format, effects and the apps using them' : 'Microphones and other inputs, their levels and the apps recording from them'}</p></div>
@@ -1025,7 +1025,6 @@ function renderChrome() {
   const loaded = eqLoaded();
   $('#side-status').innerHTML = `
     <div class="row">${icon('Activity', 14)}<span>Audio service: ${S.helper ? '<span class="ok-text">connected</span>' : '<span class="warn-text">restarting</span>'}</span></div>
-    <div class="row">${icon('Shield', 14)}<span>Rights: ${admin ? '<span class="ok-text">administrator</span>' : 'standard user'}</span></div>
     ${S.state && S.state.eqapo ? `<div class="row">${icon('AudioWaveform', 14)}<span>Equalizer APO: ${loaded === true ? '<span class="ok-text">active</span>' : loaded === false ? '<span class="warn-text">not applied</span>' : 'not verified'}</span></div>` : ''}
     ${S.state && !admin ? `<button class="btn sm" data-action="admin" style="justify-content:center">${icon('Shield', 13)} Run as administrator</button>` : ''}`;
 }
@@ -1186,6 +1185,10 @@ function bindEvents() {
       window.audio.relaunchAsAdmin();
     } else if (a === 'eqtest') {
       runEqTest(+b.dataset.key);
+    } else if (a === 'inputmon-on') {
+      window.audio.setSetting('inputMonitor', true);
+      if (S.state) S.state.inputMonitor = true;
+      render();
     } else if (a === 'default') {
       b.classList.add('pending');
       window.audio.cmd(`default ${b.dataset.role} ${b.dataset.id}`);
