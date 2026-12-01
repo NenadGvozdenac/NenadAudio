@@ -16,7 +16,7 @@ help:
 	@echo   make start      run the app once
 	@echo   make exe        build the installer dist/NenadUtility-Setup-VERSION.exe, removing old builds first
 	@echo   make portable   build a single portable exe instead
-	@echo   make release V=x.y.z  set the version, commit and push, then GitHub Actions publishes it
+	@echo   make release V=x.y.z  start a new minor or major version (every push to main already releases the next patch)
 	@echo   make clean      remove dist/
 	@echo   make clean-all  remove dist/, native/bin/ and src/renderer/vendor/
 

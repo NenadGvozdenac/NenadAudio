@@ -1,9 +1,15 @@
-# Builds the Windows installer and publishes it as a GitHub Release whenever main has a version
-# (app/package.json "version") that is not released yet. The installed app checks these releases at
-# startup and updates itself (electron-updater, src/main/services/updater.js).
+# Builds the Windows installer and publishes it as a GitHub Release on every push to main that changes
+# the app. The installed app checks these releases at startup and updates itself (electron-updater,
+# src/main/services/updater.js).
 #
-# To release: bump the version and push, e.g. `make release V=2.4.0`.
-# Changes outside app/ (the website) do not start it.
+# The version is picked here, nothing has to be bumped by hand:
+#   - app/package.json "version" when it is higher than the latest release (a new minor or major
+#     version: `make release V=2.5.0`, or edit package.json and push)
+#   - otherwise the latest release with its patch number raised by one (2.4.0 -> 2.4.1)
+# The picked version is written into package.json only inside this job, it is not committed back.
+#
+# Changes outside app/ (the website), the app's docs and Markdown files do not start it. Edits to this
+# workflow do not either: run it by hand (workflow_dispatch) to release without an app change.
 #
 # The release is created here as a draft first: electron-builder uploads its files in parallel and,
 # left to create the release itself, can create two releases for the same tag.
@@ -14,7 +20,8 @@ on:
     branches: [main]
     paths:
       - 'app/**'
-      - '.github/workflows/release.yml'
+      - '!app/docs/**'
+      - '!app/**/*.md'
   workflow_dispatch:
 
 permissions:
@@ -35,11 +42,22 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Read version
+      # a draft left behind by a failed run is not a release, so the next run picks the same version
+      # again and finishes that draft
+      - name: Pick version
         id: version
         shell: bash
         run: |
-          version=$(node -p "require('./package.json').version")
+          latest=$(gh release view --json tagName -q .tagName 2> /dev/null || true)
+          version=$(node -e '
+            const pkg = require("./package.json").version;
+            const latest = (process.argv[1] || "").replace(/^v/, "");
+            const parts = (v) => v.split(".").map(Number);
+            const higher = (a, b) => { a = parts(a); b = parts(b); for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i] > b[i]; return false; };
+            if (!latest || higher(pkg, latest)) console.log(pkg);
+            else { const [x, y, z] = parts(latest); console.log(`${x}.${y}.${z + 1}`); }
+          ' "$latest")
+          echo "Latest release: ${latest:-none}, package.json: $(node -p "require('./package.json').version"), releasing $version"
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "tag=v$version" >> "$GITHUB_OUTPUT"
 
@@ -66,6 +84,11 @@ jobs:
       - name: Install dependencies
         if: steps.existing.outputs.released == 'false'
         run: npm ci
+
+      # electron-builder names the installer and writes latest.yml from package.json
+      - name: Set version ${{ steps.version.outputs.version }}
+        if: steps.existing.outputs.released == 'false'
+        run: npm version ${{ steps.version.outputs.version }} --no-git-tag-version --allow-same-version
 
       - name: Create tag and draft release
         if: steps.existing.outputs.released == 'false'

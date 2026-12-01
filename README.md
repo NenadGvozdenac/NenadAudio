@@ -158,7 +158,7 @@ With GNU Make installed (`winget install ezwinports.make`) the same tasks are av
 
 ### Releases and automatic updates
 
-`.github/workflows/release.yml` runs on every push to `main` that changes `app/`. When the version in `app/package.json` has no GitHub Release yet, it builds the installer on a Windows runner and publishes it as release `v<version>` (installer, blockmap and `latest.yml`). To ship a new version: `make release V=2.4.0`, which sets the version, commits and pushes.
+`.github/workflows/release.yml` runs on every push to `main` that changes `app/` (not `app/docs/` or Markdown files). It builds the installer on a Windows runner and publishes it as a new GitHub Release (installer, blockmap and `latest.yml`), so every push ships a version without a manual step. The version is the latest release with its patch number raised by one (2.4.0, then 2.4.1). To start a new minor or major version, set it in `app/package.json` and push, or run `make release V=2.5.0`: a version there that is higher than the latest release is used as is.
 
 The installed app checks the latest release at startup and every 6 hours (`app/src/main/services/updater.js`, electron-updater) and downloads a newer version in the background. When it is ready, the app restarts into it after a 10 second countdown, or right away while the window is hidden in the tray; "Later" installs it on the next quit. The portable exe and the development build do not update themselves.
 
