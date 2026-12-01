@@ -6,6 +6,7 @@ import { planEqTest, judgeEqTest } from '../domain/eq-test.js';
 import { defaultDevice, lookupByKey } from '../state/selectors.js';
 import { patchVolumes } from '../components/volume.js';
 import { VIEWS, go, render } from './router.js';
+import { installNow, postponeUpdate } from './update-toast.js';
 
 const VOLUME_SEND_MS = 40; // throttle for slider updates
 
@@ -75,6 +76,11 @@ const CLICK_ACTIONS = {
   admin: () => api.system.relaunchAsAdmin(),
   eqtest: (b) => runEqTest(+b.dataset.key),
   'inputmon-on': () => changeSetting('inputMonitor', true),
+  'update-now': installNow,
+  'update-later': postponeUpdate,
+  async 'update-check'() {
+    update({ update: await api.update.check() });
+  },
   async open(b) {
     const ok = await api.system.open(b.dataset.target);
     if (!ok) b.animate([{ transform: 'translateX(-3px)' }, { transform: 'translateX(3px)' }, { transform: 'none' }], { duration: 200 });

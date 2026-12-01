@@ -14,6 +14,7 @@ const EVENTS = [
   'batteries:ghub',
   'batteries:estimates',
   'batteries:phone-link',
+  'update:status',
 ];
 
 contextBridge.exposeInMainWorld('api', {
@@ -42,5 +43,10 @@ contextBridge.exposeInMainWorld('api', {
 
   settings: {
     set: (key, value) => ipcRenderer.invoke('settings:set', String(key), value),
+  },
+
+  update: {
+    check: () => ipcRenderer.invoke('update:check'),
+    install: () => ipcRenderer.invoke('update:install'),
   },
 });

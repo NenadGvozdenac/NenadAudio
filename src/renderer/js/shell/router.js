@@ -13,6 +13,7 @@ import { collectMeters } from '../components/meters.js';
 import { anySliderDragged, patchVolumes } from '../components/volume.js';
 import { renderSidebar } from './sidebar.js';
 import { renderLivePill } from './live-pill.js';
+import { renderUpdateToast } from './update-toast.js';
 
 // Order matches the sidebar, so Ctrl+1..7 follow it.
 export const VIEWS = {
@@ -39,7 +40,7 @@ function signature() {
     store.eq ? store.eq.files.map((f) => f.modified).join() + store.eq.filters.length : '',
     store.showSilentSessions,
     view === 'software' ? `${(st.procs || []).length}:${store.inventory ? store.inventory.programs.length + ':' + store.inventory.appx.length : 0}` : '',
-    view === 'settings' ? JSON.stringify(store.settings) : '',
+    view === 'settings' ? JSON.stringify(store.settings) + JSON.stringify(store.update) : '',
     // the minute keeps "Phone Link reading from ..." warnings current
     view === 'batteries' ? JSON.stringify(peripherals()) + Math.floor(Date.now() / 60000) : '',
     store.eqTest ? (store.eqTest.verdict || 'running') + store.eqTest.devKey : '',
@@ -49,6 +50,7 @@ function signature() {
 export function render(force = false) {
   renderLivePill();
   renderSidebar();
+  renderUpdateToast();
   const main = $('#view');
   if (!store.state) {
     main.innerHTML = `<div class="empty" style="margin-top:80px">${icon('RefreshCw', 26)}<p>Connecting to the Windows audio system...</p></div>`;

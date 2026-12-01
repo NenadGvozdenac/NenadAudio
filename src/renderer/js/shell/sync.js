@@ -20,6 +20,7 @@ export async function startSync() {
     phoneLink: snap.phoneLink,
     estimates: snap.estimates || {},
     settings: snap.settings || {},
+    update: snap.update,
   });
 
   api.on(EVENTS.STATE, (state) => {
@@ -38,6 +39,7 @@ export async function startSync() {
   api.on(EVENTS.BLUETOOTH, (batteries) => update({ batteries }));
   api.on(EVENTS.GHUB, (ghub) => update({ ghub }));
   api.on(EVENTS.PHONE_LINK, (phoneLink) => update({ phoneLink }));
+  api.on(EVENTS.UPDATE_STATUS, (status) => update({ update: status }));
   api.on(EVENTS.ESTIMATES, (estimates) => update({ estimates: estimates || {} }));
 
   if (store.state && store.state.eqapo) loadEqConfig();

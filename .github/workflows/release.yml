@@ -1,0 +1,60 @@
+# Builds the Windows installer and publishes it as a GitHub Release whenever main has a version
+# (package.json "version") that is not released yet. The installed app checks these releases at
+# startup and updates itself (electron-updater, src/main/services/updater.js).
+#
+# To release: bump the version and push, e.g. `make release V=2.4.0`.
+name: Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read version
+        id: version
+        shell: bash
+        run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: Check whether v${{ steps.version.outputs.version }} is already released
+        id: existing
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "v${{ steps.version.outputs.version }}" > /dev/null 2>&1; then
+            echo "released=true" >> "$GITHUB_OUTPUT"
+            echo "v${{ steps.version.outputs.version }} is already released, nothing to do."
+          else
+            echo "released=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-node@v4
+        if: steps.existing.outputs.released == 'false'
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        if: steps.existing.outputs.released == 'false'
+        run: npm ci
+
+      # compiles the C# helper with the csc.exe that ships with Windows, then builds and uploads
+      # the installer, its blockmap and latest.yml (what the app's updater reads)
+      - name: Build and publish v${{ steps.version.outputs.version }}
+        if: steps.existing.outputs.released == 'false'
+        run: npm run release:ci
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

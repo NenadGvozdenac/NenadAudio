@@ -13,6 +13,7 @@ const { LauncherService } = require('./services/launcher');
 const { StartupService } = require('./services/startup');
 const { TrayService } = require('./services/tray');
 const { WindowService } = require('./services/window');
+const { UpdaterService } = require('./services/updater');
 const { SettingsController } = require('./controllers/settings-controller');
 const { batteryTooltip } = require('./domain/battery-summary');
 
@@ -51,6 +52,14 @@ function createApplication() {
     getAppxPackages: () => (helper.inventory ? helper.inventory.appx : []),
     quit: () => lifecycle.quit(),
   });
+  const updater = new UpdaterService({
+    app,
+    // the portable exe cannot replace itself; development builds have nothing to update
+    enabled: app.isPackaged && !process.env.PORTABLE_EXECUTABLE_FILE,
+    beforeInstall: () => {
+      lifecycle.quitting = true;
+    },
+  });
   const settingsController = new SettingsController({ app, settings, helper, tray, startup, window });
 
   const refreshTooltip = () => {
@@ -85,6 +94,11 @@ function createApplication() {
     refreshTooltip();
   });
   eqapo.on('change', (cfg) => window.send(event.EQ_CHANGED, cfg));
+  updater.on('status', (status) => {
+    window.send(event.UPDATE_STATUS, status);
+    // nobody is looking: install right away. With the window open the renderer counts down first.
+    if (status.state === 'ready' && !window.isVisible()) updater.install();
+  });
 
   return {
     lifecycle,
@@ -93,6 +107,7 @@ function createApplication() {
     launcher,
     window,
     settingsController,
+    updater,
 
     // Everything a freshly loaded window needs to render at once.
     snapshot() {
@@ -104,6 +119,7 @@ function createApplication() {
         batteries: helper.batteries,
         ghub: ghub.snapshot(),
         phoneLink: phoneLink.snapshot(),
+        update: updater.snapshot(),
         estimates: history.estimates(),
         settings: settingsController.view(),
       };
@@ -116,6 +132,7 @@ function createApplication() {
       window.create({ startHidden: startup.launchedHidden() && settings.get('tray') });
       tray.setEnabled(settings.get('tray'));
       refreshTooltip();
+      updater.start();
     },
 
     stop() {
@@ -123,6 +140,7 @@ function createApplication() {
       helper.stop();
       ghub.stop();
       phoneLink.stop();
+      updater.stop();
       eqapo.dispose();
       tray.dispose();
       history.flush();

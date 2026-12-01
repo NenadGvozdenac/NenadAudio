@@ -76,6 +76,12 @@ npm run dist:portable  # builds a single portable exe instead
 
 With GNU Make installed (`winget install ezwinports.make`) the same tasks are available as `make install`, `make dev`, `make start`, `make exe` (installer, old builds in `dist/` are removed first), `make portable`, `make clean` and `make clean-all`; `make` alone lists them.
 
+### Releases and automatic updates
+
+`.github/workflows/release.yml` runs on every push to `main`. When the version in `package.json` has no GitHub Release yet, it builds the installer on a Windows runner and publishes it as release `v<version>` (installer, blockmap and `latest.yml`). To ship a new version: `make release V=2.4.0`, which sets the version, commits and pushes.
+
+The installed app checks the latest release at startup and every 6 hours (`src/main/services/updater.js`, electron-updater) and downloads a newer version in the background. When it is ready, the app restarts into it after a 10 second countdown, or right away while the window is hidden in the tray; "Later" installs it on the next quit. The portable exe and the development build do not update themselves.
+
 The installer lets you choose the install folder, creates Start menu and desktop shortcuts, and registers an uninstaller in Windows Settings > Apps.
 
 ### Development mode

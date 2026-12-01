@@ -1,7 +1,7 @@
 {
   "name": "nenad-utility",
   "productName": "Nenad Utility",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "description": "Windows utility: live audio outputs, inputs, apps, audio software and device batteries",
   "main": "src/main/index.js",
   "author": "Nenad",
@@ -11,8 +11,9 @@
     "prepare-assets": "node scripts/prepare.js",
     "start": "npm run prepare-assets && electron .",
     "dev": "node scripts/dev.js",
-    "dist": "npm run prepare-assets && electron-builder --win nsis --x64",
-    "dist:portable": "npm run prepare-assets && electron-builder --win portable --x64"
+    "dist": "npm run prepare-assets && electron-builder --win nsis --x64 --publish never",
+    "dist:portable": "npm run prepare-assets && electron-builder --win portable --x64 --publish never",
+    "release:ci": "npm run prepare-assets && electron-builder --win nsis --x64 --publish always"
   },
   "devDependencies": {
     "electron": "^45.5.0",
@@ -63,6 +64,17 @@
     },
     "portable": {
       "artifactName": "NenadUtility-${version}-portable.${ext}"
-    }
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "NenadGvozdenac",
+        "repo": "NenadAudio",
+        "releaseType": "release"
+      }
+    ]
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
   }
 }

@@ -10,6 +10,8 @@ module.exports = Object.freeze({
     OPEN: 'system:open',
     RELAUNCH_ADMIN: 'system:relaunch-admin',
     SETTINGS_SET: 'settings:set',
+    UPDATE_CHECK: 'update:check',
+    UPDATE_INSTALL: 'update:install',
   }),
   // renderer -> main, fire and forget (ipcRenderer.send / ipcMain.on)
   command: Object.freeze({
@@ -31,5 +33,6 @@ module.exports = Object.freeze({
     GHUB: 'batteries:ghub',
     ESTIMATES: 'batteries:estimates',
     PHONE_LINK: 'batteries:phone-link',
+    UPDATE_STATUS: 'update:status',
   }),
 });

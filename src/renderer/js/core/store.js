@@ -14,6 +14,7 @@ export const store = {
   estimates: {}, // learned battery time left
   eq: null, // parsed Equalizer APO config
   settings: {},
+  update: null, // auto-update status from the main process
   // UI only
   view: 'overview',
   showSilentSessions: false,

@@ -6,7 +6,7 @@ NODE_MODULES := node_modules/.package-lock.json
 RM = node -e "for (const p of process.argv.slice(1)) require('fs').rmSync(p, { recursive: true, force: true })"
 
 .DEFAULT_GOAL := help
-.PHONY: help install helper dev start exe portable clean clean-all
+.PHONY: help install helper dev start exe portable release clean clean-all
 
 help:
 	@echo Nenad Utility
@@ -17,6 +17,7 @@ help:
 	@echo   make start      run the app once
 	@echo   make exe        build the installer dist/NenadUtility-Setup-VERSION.exe, removing old builds first
 	@echo   make portable   build a single portable exe instead
+	@echo   make release V=x.y.z  set the version, commit and push; GitHub Actions builds and publishes it
 	@echo   make clean      remove dist/
 	@echo   make clean-all  remove dist/, native/bin/ and src/renderer/vendor/
 
@@ -39,6 +40,16 @@ exe: $(NODE_MODULES) clean
 
 portable: $(NODE_MODULES) clean
 	npm run dist:portable
+
+# Publishing happens in .github/workflows/release.yml once the new version reaches main.
+release:
+ifndef V
+	$(error Usage: make release V=x.y.z)
+endif
+	npm version $(V) --no-git-tag-version
+	git add package.json package-lock.json
+	git commit -m "Release $(V)"
+	git push
 
 clean:
 	$(RM) dist

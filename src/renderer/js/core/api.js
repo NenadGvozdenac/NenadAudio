@@ -14,4 +14,5 @@ export const EVENTS = Object.freeze({
   GHUB: 'batteries:ghub',
   ESTIMATES: 'batteries:estimates',
   PHONE_LINK: 'batteries:phone-link',
+  UPDATE_STATUS: 'update:status',
 });
