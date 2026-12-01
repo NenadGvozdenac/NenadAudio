@@ -11,6 +11,7 @@ const SETTINGS_PAGES = Object.freeze({
 });
 
 const REALTEK_PACKAGE = 'RealtekSemiconductorCorp.RealtekAudioControl';
+const PHONE_LINK_APP = 'shell:AppsFolder\\Microsoft.YourPhone_8wekyb3d8bbwe!App';
 
 function detached(cmd, args) {
   spawn(cmd, args, { detached: true, stdio: 'ignore' }).unref();
@@ -52,6 +53,9 @@ class LauncherService {
         shell.openPath(eq.configPath);
         return true;
       }
+      case 'phone-link':
+        // opening Phone Link makes it sync the phone, which refreshes the battery level we read
+        return detached('explorer.exe', [PHONE_LINK_APP]);
       case 'realtek': {
         const family = this.packageFamily(REALTEK_PACKAGE);
         return family ? detached('explorer.exe', [`shell:AppsFolder\\${family}!App`]) : false;

@@ -30,7 +30,7 @@ namespace NenadHelper.Audio
         public long MonitorRetryAt;
         public bool Seen;
         public long InfoAt = -1;
-        public string Name, Desc, Iface, Bus;
+        public string Name, Desc, Iface, Bus, IconPath;
         public int FormFactor = -1;
         public int Channels, Rate, Bits;
         public bool IsFloat;

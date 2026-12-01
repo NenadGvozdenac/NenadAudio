@@ -40,7 +40,8 @@ function signature() {
     store.showSilentSessions,
     view === 'software' ? `${(st.procs || []).length}:${store.inventory ? store.inventory.programs.length + ':' + store.inventory.appx.length : 0}` : '',
     view === 'settings' ? JSON.stringify(store.settings) : '',
-    view === 'batteries' ? JSON.stringify(peripherals()) : '',
+    // the minute keeps "Phone Link reading from ..." warnings current
+    view === 'batteries' ? JSON.stringify(peripherals()) + Math.floor(Date.now() / 60000) : '',
     store.eqTest ? (store.eqTest.verdict || 'running') + store.eqTest.devKey : '',
   ].join('#');
 }

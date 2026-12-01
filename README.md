@@ -74,6 +74,8 @@ npm run dist           # builds the installer dist/NenadUtility-Setup-<version>.
 npm run dist:portable  # builds a single portable exe instead
 ```
 
+With GNU Make installed (`winget install ezwinports.make`) the same tasks are available as `make install`, `make dev`, `make start`, `make exe` (installer, old builds in `dist/` are removed first), `make portable`, `make clean` and `make clean-all`; `make` alone lists them.
+
 The installer lets you choose the install folder, creates Start menu and desktop shortcuts, and registers an uninstaller in Windows Settings > Apps.
 
 ### Development mode

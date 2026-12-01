@@ -1,7 +1,7 @@
 // Battery graphic and the battery card of a peripheral.
 import { esc, icon } from '../core/dom.js';
 import { fmtHours } from '../domain/format.js';
-import { batteryColor, KIND_ICON, KIND_LABEL } from '../domain/peripherals.js';
+import { batteryColor, isPhoneLinkStale, KIND_ICON, KIND_LABEL } from '../domain/peripherals.js';
 import { deviceVisual } from './device-art.js';
 
 export function batterySvg(pct, charging) {
@@ -40,6 +40,24 @@ function statusChips(p) {
   return chips;
 }
 
+function readingTime(ms) {
+  const d = new Date(ms);
+  const time = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  return d.toDateString() === new Date().toDateString() ? time : `${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} ${time}`;
+}
+
+// Phone Link only refreshes the phone battery while its window is open.
+function phoneLinkRow(p) {
+  if (p.phoneLinkAt == null) return '';
+  const stale = isPhoneLinkStale(p);
+  const when = stale
+    ? `<span class="chip warn" title="Phone Link only updates the level while it is open, so the phone may be lower now">${icon('Clock', 12)} Phone Link reading from ${readingTime(p.phoneLinkAt)}</span>`
+    : `<span class="chip">${icon('RefreshCw', 12)} Phone Link at ${readingTime(p.phoneLinkAt)}</span>`;
+  return `<div class="bat-actions">${when}
+    <button class="btn sm ${stale ? 'primary' : ''}" data-action="open" data-target="phone-link" title="Phone Link syncs the phone when it opens; the new level shows up here right away">${icon('Smartphone', 13)} Open Phone Link to refresh</button>
+  </div>`;
+}
+
 export function batteryCard(p) {
   const col = batteryColor(p.pct);
   return `<div class="card stage-card bat-card ${p.pct == null ? 'unknown' : ''} ${p.charging ? 'charging' : ''}" style="--bat:${col}">
@@ -54,6 +72,7 @@ export function batteryCard(p) {
       <div class="bat-pct" style="color:${col}">${p.pct != null ? `${p.pct}<small>%</small>` : '-'}</div>
     </div>
     <div class="chips center">${statusChips(p).join('')}</div>
+    ${phoneLinkRow(p)}
     ${p.note ? `<p class="bat-note">${esc(p.note)}</p>` : ''}
   </div>`;
 }

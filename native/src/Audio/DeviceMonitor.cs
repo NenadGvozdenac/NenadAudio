@@ -16,6 +16,8 @@ namespace NenadHelper.Audio
         static readonly PROPERTYKEY PK_IfaceName = new PROPERTYKEY("026e516e-b814-414b-83cd-856d6fef4822", 2);
         static readonly PROPERTYKEY PK_FormFactor = new PROPERTYKEY("1da5d803-d492-4edd-8c23-e0c0ffee7f0e", 0);
         static readonly PROPERTYKEY PK_DeviceFormat = new PROPERTYKEY("f19f064d-082c-4e27-bc73-6882a1bb8e4c", 0);
+        // icon chosen in the Sound control panel, e.g. "%windir%\system32\mmres.dll,14" (headphones)
+        static readonly PROPERTYKEY PK_IconPath = new PROPERTYKEY("259abffc-50a7-47ce-af08-68c9a7d73366", 12);
 
         static readonly string[] Flows = { "render", "capture" };
         static readonly string[] Roles = { "console", "multimedia", "comm" };
@@ -130,6 +132,7 @@ namespace NenadHelper.Audio
                 e.Iface = PropertyStore.GetString(ps, PK_IfaceName);
                 e.Bus = PropertyStore.GetString(ps, PK_EnumeratorName);
                 e.FormFactor = PropertyStore.GetUInt(ps, PK_FormFactor);
+                e.IconPath = PropertyStore.GetString(ps, PK_IconPath);
                 ReadFormat(e, PropertyStore.GetBlob(ps, PK_DeviceFormat));
             }
             ApoReader.ReadInto(e);
@@ -255,6 +258,7 @@ namespace NenadHelper.Audio
             sb.Append(",\"iface\":"); Json.Str(sb, d.Iface);
             sb.Append(",\"bus\":"); Json.Str(sb, d.Bus);
             sb.Append(",\"formFactor\":").Append(d.FormFactor);
+            sb.Append(",\"iconPath\":"); Json.Str(sb, d.IconPath);
             sb.Append(",\"channels\":").Append(d.Channels);
             sb.Append(",\"rate\":").Append(d.Rate);
             sb.Append(",\"bits\":").Append(d.Bits);

@@ -71,3 +71,6 @@
 .bat-card.unknown .dev-photo-glow { opacity: 0.2; }
 .bat-card.charging .dev-photo-glow { animation: bat-photo-breathe 2.4s ease-in-out infinite; }
 @keyframes bat-photo-breathe { 50% { opacity: 1; } }
+
+/* Phone Link reading time and refresh button on the phone card */
+.bat-actions { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; }

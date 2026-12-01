@@ -18,6 +18,10 @@ const cleanBluetoothName = (n) => n.replace(/\s+(Hands-Free( HF| AG)?|Avrcp Tran
 
 export const shortDeviceName = (n) => n.replace(/ (Wireless|Gaming).*$/i, '');
 
+// A Phone Link reading older than this may no longer match the phone.
+export const PHONE_LINK_STALE_MS = 10 * 60000;
+export const isPhoneLinkStale = (p, now = Date.now()) => p.phoneLinkAt != null && now - p.phoneLinkAt > PHONE_LINK_STALE_MS;
+
 export function batteryColor(pct) {
   if (pct == null) return '#5f6779';
   if (pct <= 15) return '#f87171';
@@ -48,6 +52,7 @@ function applyPhoneLink(list, phoneLink, estimates) {
     pct: phoneLink.battery,
     charging: phoneLink.charging,
     full: phoneLink.charging && phoneLink.battery >= 100,
+    phoneLinkAt: phoneLink.updated, // Phone Link only refreshes the value while it is open
     ...estimateFor(estimates, 'pl:' + phoneLink.name),
   };
   const phone = list.find((p) => sameDevice(p.name, phoneLink.name));

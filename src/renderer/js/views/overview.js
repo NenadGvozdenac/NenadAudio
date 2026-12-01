@@ -1,10 +1,10 @@
 // Overview: the active output and input, drawn as a speaker and a microphone, with a device switcher.
 import { esc, icon } from '../core/dom.js';
-import { busLabel, devTitle, deviceIcon, formatLabel } from '../domain/audio.js';
+import { busLabel, devTitle, deviceIcon, formatLabel, isHeadphones } from '../domain/audio.js';
 import { apoChainOf, defaultDevice, devices } from '../state/selectors.js';
 import { meterRows, scaleRow } from '../components/meters.js';
 import { volumeRow } from '../components/volume.js';
-import { micSvg, speakerSvg } from '../components/audio-art.js';
+import { headphonesSvg, micSvg, speakerSvg } from '../components/audio-art.js';
 
 function deviceSwitcher(flow, current) {
   const list = devices(flow).sort((a, b) => devTitle(a).localeCompare(devTitle(b)));
@@ -37,7 +37,8 @@ function stageChips(d, isOut) {
 
 function stageCard(d, flow) {
   const isOut = flow === 'render';
-  const art = isOut ? speakerSvg() : micSvg();
+  // the output is drawn as headphones when Windows has a headphone or headset icon for it
+  const art = !isOut ? micSvg() : d && isHeadphones(d) ? headphonesSvg() : speakerSvg();
   const title = isOut ? 'Active output' : 'Active input';
   if (!d) {
     return `<div class="card stage-card">
@@ -50,7 +51,7 @@ function stageCard(d, flow) {
   const v = Math.round((d.volume || 0) * 100);
   return `<div class="card stage-card is-default ${d.mute ? 'is-muted' : ''}" data-mutecard="d${d.key}">
     <div class="stage-top">
-      <div class="eyebrow">${icon(isOut ? 'Speaker' : 'Mic', 12)} ${title}</div>
+      <div class="eyebrow">${icon(deviceIcon(d), 12)} ${title}</div>
       <div class="stage-vol"><span class="readout" data-db="d${d.key}">-∞ dB</span></div>
     </div>
     <div class="stage-art" data-glow="d${d.key}">${art}</div>

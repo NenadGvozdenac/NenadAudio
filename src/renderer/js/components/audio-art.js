@@ -53,6 +53,55 @@ export function speakerSvg() {
   </svg>`;
 }
 
+// Over-ear, open-back headphones (shown for outputs whose Windows icon is headphones or a headset).
+export function headphonesSvg() {
+  const cup = (cx, side) => {
+    const cushionX = cx + side * 36; // the velour cushion shows on the inner side of each cup
+    return `<g class="cup">
+      <ellipse cx="${cushionX}" cy="200" rx="15" ry="58" fill="url(#hpVelour)"/>
+      <ellipse cx="${cx}" cy="200" rx="50" ry="64" fill="url(#hpShell)" stroke="url(#hpEdge)" stroke-width="1.5"/>
+      <ellipse cx="${cx}" cy="200" rx="39" ry="51" fill="#0b0e14"/>
+      <ellipse cx="${cx}" cy="200" rx="36" ry="48" fill="url(#hpMesh)"/>
+      <ellipse class="inner" cx="${cx}" cy="200" rx="36" ry="48" fill="url(#hpInner)"/>
+      <ellipse cx="${cx}" cy="200" rx="36" ry="48" fill="url(#hpShade)"/>
+      <circle cx="${cx}" cy="200" r="9" fill="url(#hpMetal)" stroke="#000" stroke-opacity="0.4"/>
+      <circle cx="${cx}" cy="200" r="3.5" fill="#11151d"/>
+      <ellipse cx="${cx - 18}" cy="164" rx="12" ry="6" fill="#fff" opacity="0.10"/>
+    </g>`;
+  };
+  return `<svg class="art headphones" viewBox="0 0 320 300" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="hpMetal" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0" stop-color="#252b37"/><stop offset="0.3" stop-color="#9aa5ba"/><stop offset="0.55" stop-color="#2f3646"/><stop offset="0.82" stop-color="#66718a"/><stop offset="1" stop-color="#1e232e"/>
+      </linearGradient>
+      <linearGradient id="hpShell" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3a4357"/><stop offset="0.55" stop-color="#1a1f2b"/><stop offset="1" stop-color="#2b3344"/></linearGradient>
+      <linearGradient id="hpEdge" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity="0.26"/><stop offset="1" stop-color="#ffffff" stop-opacity="0.03"/></linearGradient>
+      <linearGradient id="hpVelour" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#3b4150"/><stop offset="1" stop-color="#1c2029"/></linearGradient>
+      <linearGradient id="hpBand" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#343c4d"/><stop offset="1" stop-color="#171b24"/></linearGradient>
+      <pattern id="hpMesh" width="6" height="6" patternUnits="userSpaceOnUse">
+        <rect width="6" height="6" fill="#121620"/><circle cx="3" cy="3" r="1.5" fill="#5d687e"/>
+      </pattern>
+      <radialGradient id="hpShade" cx="0.4" cy="0.35" r="0.75"><stop offset="0" stop-color="#fff" stop-opacity="0.10"/><stop offset="0.6" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.55"/></radialGradient>
+      <radialGradient id="hpInner" cx="0.5" cy="0.5" r="0.55"><stop offset="0" stop-color="#38bdf8" stop-opacity="0.9"/><stop offset="1" stop-color="#a78bfa" stop-opacity="0"/></radialGradient>
+      <radialGradient id="hpGlow" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#38bdf8" stop-opacity="0.6"/><stop offset="0.6" stop-color="#818cf8" stop-opacity="0.2"/><stop offset="1" stop-color="#a78bfa" stop-opacity="0"/></radialGradient>
+      <linearGradient id="hpWave" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#38bdf8"/><stop offset="1" stop-color="#a78bfa"/></linearGradient>
+    </defs>
+    <ellipse cx="160" cy="290" rx="112" ry="7" fill="#000" opacity="0.45"/>
+    ${waves(160, 200, [140, 158, 176], 'hpWave')}
+    <circle class="glow" cx="160" cy="190" r="122" fill="url(#hpGlow)"/>
+    <path d="M 70 182 C 64 46 256 46 250 182" fill="none" stroke="url(#hpMetal)" stroke-width="8" stroke-linecap="round"/>
+    <path d="M 88 140 C 92 70 228 70 232 140" fill="none" stroke="#11151d" stroke-width="24" stroke-linecap="round"/>
+    <path d="M 88 140 C 92 70 228 70 232 140" fill="none" stroke="url(#hpBand)" stroke-width="19" stroke-linecap="round"/>
+    <path d="M 88 140 C 92 70 228 70 232 140" fill="none" stroke="#ffffff" stroke-opacity="0.16" stroke-width="1.3" stroke-dasharray="3 5"/>
+    <rect x="64" y="128" width="12" height="60" rx="6" fill="url(#hpMetal)"/>
+    <rect x="244" y="128" width="12" height="60" rx="6" fill="url(#hpMetal)"/>
+    ${cup(92, 1)}
+    ${cup(228, -1)}
+    <circle class="led" cx="92" cy="258" r="3"/>
+    <path d="M 82 262 C 82 288 122 292 150 294" fill="none" stroke="#1a1f29" stroke-width="4" stroke-linecap="round"/>
+  </svg>`;
+}
+
 export function micSvg() {
   return `<svg class="art mic" viewBox="0 0 320 300" xmlns="http://www.w3.org/2000/svg">
     <defs>
