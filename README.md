@@ -1,22 +1,83 @@
 # Nenad Utility
 
-A Windows desktop utility (Electron) that shows, live, what is happening with audio on the computer and the battery level of wireless devices.
+A Windows 11 desktop app that shows, live, what is happening with sound on your PC and how much battery your wireless devices have left: which output and input are active, how loud everything is, which app plays where, which effects shape the sound (Equalizer APO, Realtek...) and the battery of your mouse, keyboard, phone and controller, all in one window.
 
-## Features
+![Overview](docs/screenshots/overview.png)
 
-- **Overview**: the active output and input, each drawn as an animated speaker and microphone that react to the live signal level, with per-channel meters, volume, mute, and a one-click switcher to make any other device the active one.
-- **Outputs / Inputs**: every audio device with its format (kHz, bit depth, channels), connection (HD Audio, USB, Bluetooth), type, APO effect chain and the apps using it. Set the default and communications device, change volume, mute.
-- **Apps**: every audio session (Spotify, Discord, games, system sounds...), which device it is on, whether it is playing right now, its level and volume.
-- **Software & effects**:
-  - The signal path from apps through the Windows audio engine and APO effects to the hardware.
-  - Equalizer APO: which devices it is installed on, whether it is actually loaded in `audiodg.exe` (needs administrator rights), preamp, filter table and a frequency response chart computed from `config.txt`. The chart updates as soon as the configuration changes.
-  - APO effects per device (Realtek, Windows, Dolby, Nahimic...).
-  - A tone test that checks, without administrator rights, whether the EQ curve is really applied: it plays two quiet tones and measures the output through WASAPI loopback.
-  - Detected audio software (Realtek Audio Console, NVIDIA, Logitech G HUB, Discord, Corsair, Voicemeeter...): installed or running, and which output or input it currently has audio on.
+## What it is for
 
-- **Batteries**: battery level of wireless devices. Logitech devices through the local G HUB service (level, charging, time left), Bluetooth devices (keyboards, phones, headsets) through Windows, and PlayStation DualSense controllers (Bluetooth or USB) read directly from their HID reports, since Windows does not record their battery. Keychron keyboards on the Keychron Link 2.4 GHz receiver do not report their battery with stock firmware; pair them over Bluetooth instead.
+- **Switch your output or input in one click**, for example from headphones to the monitor speakers, and see the level, volume and format of each.
+- **Find out which app is playing where**, and set the volume of each app.
+- **Check that your equalizer really works.** Equalizer APO can be installed and still be ignored by Windows; the app shows the effect chain of every device and can test it with a short tone.
+- **Keep an eye on batteries** of the mouse, keyboard, phone and game controller, with an estimate of the time left.
+- **Live in the tray**: start with Windows and show battery levels when you hover the tray icon.
 
-The product photos in `src/renderer/assets/devices` are official images from Logitech, Keychron, Samsung and Sony, used here for personal use only. They belong to their makers; do not redistribute them if this repository is ever made public.
+## Install
+
+1. Download `NenadUtility-Setup-<version>.exe` from the [latest release](https://github.com/NenadGvozdenac/NenadAudio/releases/latest).
+2. Run it. The installer is not code-signed, so Windows SmartScreen may warn you: choose **More info** and then **Run anyway**.
+3. Pick the install folder; the installer adds Start menu and desktop shortcuts and an uninstaller in Windows Settings > Apps.
+
+The app updates itself: at startup it checks GitHub for a newer release, downloads it in the background and restarts into it.
+
+## How to use it
+
+The sidebar lists the pages (`Ctrl+1` to `Ctrl+7`), the battery levels of your connected devices and, at the bottom, Settings. The **Live** pill in the top right counts every connected device; hover it to see all of them with their battery level.
+
+![Connected devices](docs/screenshots/live-popover.png)
+
+### Overview
+
+The active output and input. The picture follows the device: headphones, speakers or a microphone, and it moves with the sound. Under each card you get the format, the effects in use, a level meter, the volume slider and mute button, and **Switch output / Switch input**: click **Use** next to another device to make it the active one for all apps and calls.
+
+If the microphone meter stays empty, click **Input metering off · turn on**. To show the level, the app keeps the microphone open, so Windows shows it as in use; nothing is recorded.
+
+### Batteries
+
+![Batteries](docs/screenshots/batteries.png)
+
+One card per wireless device, with its level, whether it is charging and the time left. Where the level comes from:
+
+| Device | Source |
+|---|---|
+| Logitech mouse or headset | Logitech G HUB (must be running); level, charging and time left |
+| Bluetooth keyboard, headset, earbuds | Windows |
+| Phone | Microsoft Phone Link for the exact level (Bluetooth alone only knows it in 20 % steps). Phone Link updates it only while it is open: the card shows when it was read, and **Open Phone Link to refresh** updates it |
+| PlayStation DualSense controller | read directly from the controller, over Bluetooth or USB |
+| Keychron keyboard on the Keychron Link 2.4 GHz receiver | not available with stock firmware; pair the keyboard over Bluetooth instead |
+
+For devices that only report a percentage, the app learns how fast the battery drops and shows **about X h left** after roughly 30 minutes of use.
+
+### Outputs and Inputs
+
+![Outputs](docs/screenshots/outputs.png)
+
+Every playback and recording device with its format (kHz, bit depth, channels), connection, type, audio enhancements, effect chain (APO) and the apps using it. **Set default** makes a device the default one, the phone button makes it the communications device (calls, Discord). Disabled and unplugged devices are listed under **Inactive devices**.
+
+The device type follows the icon you pick in the Windows Sound control panel (Properties > Change Icon), so a jack that the driver calls "Speakers" shows as headphones once you give it the headphones icon.
+
+### Apps
+
+![Apps](docs/screenshots/apps.png)
+
+Every app that has sound open, grouped by device, with its live level and its own volume and mute. **Show silent sessions** also lists apps that have the device open without playing.
+
+### Software & effects
+
+![Software and effects](docs/screenshots/software.png)
+
+- **How audio reaches the active output**: apps, the Windows audio engine, the effects (APO) in order, and the hardware. Struck-through effects are not applied.
+- **Equalizer**: if Equalizer APO is installed, the devices it is installed on, the preamp, every filter and the resulting frequency curve, updated as soon as you change `config.txt`. **Test with a tone** plays a quiet 1.5 second tone and records it back to check that the curve is really applied; **Check as administrator** checks the modules loaded in the Windows audio engine instead. **Editor** and **Devices** open Equalizer APO's own tools.
+- **Effects (APO) per device** and **Audio software found**: which audio programs are installed or running (Realtek Audio Console, NVIDIA, G HUB, Discord, Voicemeeter, Dolby...) and on which device each one is active.
+
+### Settings
+
+![Settings](docs/screenshots/settings.png)
+
+- **Start with Windows**, optionally **hidden in the tray**.
+- **Keep running in the tray**: closing the window hides it next to the clock; click the icon to open it, right-click it to quit. Hovering it shows the battery levels.
+- **Input level metering** for microphones.
+- **Updates**: the update status and **Check for updates**.
 
 ## How it works
 
@@ -62,7 +123,7 @@ src/
 
 Data flows one way: the helper and G HUB feed services in the main process, `application.js` forwards their events to the window, `shell/sync.js` puts them in the store, and the router re-renders the page whose data changed. User actions go back through `window.api` to the services.
 
-## Running
+## Building from source
 
 Requires Windows 10/11 x64 and Node.js 20 or newer.
 
@@ -96,4 +157,6 @@ The installer lets you choose the install folder, creates Start menu and desktop
 
 The app is not run in Docker: it needs the Windows audio engine, the registry, a desktop session and local services such as G HUB, none of which a container can reach.
 
-Shortcuts: `Ctrl+1` to `Ctrl+7` switch pages.
+## Credits
+
+The product photos in `src/renderer/assets/devices` are official images from Logitech, Keychron, Samsung and Sony, used only to illustrate the author's own devices. They belong to their makers.

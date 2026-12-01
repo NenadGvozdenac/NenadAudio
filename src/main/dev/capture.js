@@ -20,6 +20,9 @@ async function captureViews(windowService, dir, { eqTest = false } = {}) {
   const report = { views: {} };
 
   await new Promise((r) => wc.once('did-finish-load', r));
+  // keep the window on top: Chromium does not repaint a covered window, so captures would be stale
+  windowService.win.setAlwaysOnTop(true, 'screen-saver');
+  windowService.show();
   await wait(5000);
   for (const view of VIEWS) {
     await run(`window.__nenad.go('${view}')`);
