@@ -183,7 +183,8 @@ export function equalizerCard() {
         <div class="chips" style="margin-top:10px">${statusChips(st, eq).join('')}</div>
       </div>
       <div class="dev-actions">
-        <button class="btn primary" data-action="open" data-target="eq-editor">${icon('SlidersHorizontal', 15)} Editor</button>
+        <button class="btn primary" data-action="nav" data-view="equalizer">${icon('Spline', 15)} Edit curve</button>
+        <button class="btn" data-action="open" data-target="eq-editor" title="Open the Editor that comes with Equalizer APO">${icon('SlidersHorizontal', 15)} APO Editor</button>
         <button class="btn" data-action="open" data-target="eq-configurator" title="Choose the devices Equalizer APO is installed on">${icon('Settings2', 15)} Devices</button>
         <button class="btn icon-only" data-action="open" data-target="eq-folder" title="Open the configuration folder">${icon('FolderOpen', 15)}</button>
       </div>

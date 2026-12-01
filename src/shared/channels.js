@@ -7,6 +7,7 @@ module.exports = Object.freeze({
   invoke: Object.freeze({
     INIT: 'app:init',
     EQ_READ: 'eq:read',
+    EQ_WRITE: 'eq:write',
     OPEN: 'system:open',
     RELAUNCH_ADMIN: 'system:relaunch-admin',
     SETTINGS_SET: 'settings:set',

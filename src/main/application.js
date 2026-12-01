@@ -31,7 +31,7 @@ function createApplication() {
   const helper = new NativeHelperService({ exePath: config.paths.helperExe(), inputMonitor: settings.get('inputMonitor') });
   const ghub = new GhubService();
   const phoneLink = new PhoneLinkService();
-  const eqapo = new EqApoService();
+  const eqapo = new EqApoService({ backupDir: config.paths.userFile('eqapo-backups') });
   const startup = new StartupService({ app, settings });
   const window = new WindowService({
     title: config.DEV ? `${config.APP_NAME} (dev)` : config.APP_NAME,
@@ -49,6 +49,7 @@ function createApplication() {
   const launcher = new LauncherService({
     app,
     getEqApo: () => helper.state && helper.state.eqapo,
+    eqBackupDir: eqapo.backupDir,
     getAppxPackages: () => (helper.inventory ? helper.inventory.appx : []),
     quit: () => lifecycle.quit(),
   });
@@ -70,7 +71,7 @@ function createApplication() {
   helper.on('running', (running) => window.send(event.HELPER, { running }));
   helper.on('state', (state) => {
     window.send(event.STATE, state);
-    eqapo.setConfigDir(state.eqapo && state.eqapo.configPath);
+    eqapo.setConfigDir(config.EQAPO_CONFIG_DIR || (state.eqapo && state.eqapo.configPath));
   });
   helper.on('meters', (m) => window.send(event.METERS, m));
   helper.on('icon', (m) => window.send(event.ICON, m));

@@ -34,6 +34,7 @@ contextBridge.exposeInMainWorld('api', {
 
   eq: {
     read: () => ipcRenderer.invoke('eq:read'),
+    write: (edit) => ipcRenderer.invoke('eq:write', edit),
   },
 
   system: {

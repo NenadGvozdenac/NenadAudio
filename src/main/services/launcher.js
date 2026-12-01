@@ -23,10 +23,12 @@ class LauncherService {
    * @param {object} deps
    * @param {() => object|null} deps.getEqApo       Equalizer APO paths from the helper state
    * @param {() => string[]} deps.getAppxPackages   installed Store package full names
+   * @param {string} deps.eqBackupDir              copies of config.txt made by the curve editor
    * @param {() => void} deps.quit                  quits the app after relaunching
    */
-  constructor({ app, getEqApo, getAppxPackages, quit }) {
+  constructor({ app, getEqApo, getAppxPackages, eqBackupDir, quit }) {
     this.app = app;
+    this.eqBackupDir = eqBackupDir;
     this.getEqApo = getEqApo;
     this.getAppxPackages = getAppxPackages;
     this.quit = quit;
@@ -53,6 +55,10 @@ class LauncherService {
         shell.openPath(eq.configPath);
         return true;
       }
+      case 'eq-backups':
+        fs.mkdirSync(this.eqBackupDir, { recursive: true });
+        shell.openPath(this.eqBackupDir);
+        return true;
       case 'phone-link':
         // opening Phone Link makes it sync the phone, which refreshes the battery level we read
         return detached('explorer.exe', [PHONE_LINK_APP]);

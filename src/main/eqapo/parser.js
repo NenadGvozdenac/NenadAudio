@@ -45,7 +45,8 @@ function parseFile(configDir, file, depth, out, device) {
     if (!m) continue;
     const cmd = m[1].toLowerCase();
     const body = m[2];
-    const src = { file: path.basename(full), device: currentDevice };
+    // top: written in config.txt itself, which is the part the curve editor changes
+    const src = { file: path.basename(full), device: currentDevice, top: depth === 0 };
     switch (cmd) {
       case 'preamp': {
         const v = num(/(-?[\d.]+)\s*dB/i, body);
@@ -54,7 +55,7 @@ function parseFile(configDir, file, depth, out, device) {
       }
       case 'filter': {
         const f = parseFilter(body);
-        if (f) out.filters.push({ ...src, ...f, label: line.split(':')[0].trim() });
+        if (f) out.filters.push({ ...src, ...f, label: line.split(':')[0].trim(), raw: body.trim() });
         break;
       }
       case 'graphiceq': {

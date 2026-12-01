@@ -6,6 +6,7 @@ function registerIpc(ipcMain, appCore) {
 
   ipcMain.handle(invoke.INIT, () => appCore.snapshot());
   ipcMain.handle(invoke.EQ_READ, () => eqapo.read());
+  ipcMain.handle(invoke.EQ_WRITE, (_e, edit) => eqapo.write(edit));
   ipcMain.handle(invoke.OPEN, (_e, target) => launcher.open(String(target)));
   ipcMain.handle(invoke.RELAUNCH_ADMIN, () => launcher.relaunchAsAdmin());
   ipcMain.handle(invoke.SETTINGS_SET, (_e, key, value) => settingsController.set(String(key), value));

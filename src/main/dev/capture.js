@@ -4,13 +4,13 @@ const fs = require('fs');
 const path = require('path');
 const { app } = require('electron');
 
-const VIEWS = ['overview', 'batteries', 'outputs', 'inputs', 'apps', 'software', 'settings'];
+const VIEWS = ['overview', 'batteries', 'outputs', 'inputs', 'apps', 'software', 'equalizer', 'settings'];
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // Two animation frames, with a timeout: Chromium pauses frames while the window is covered.
 const NEXT_FRAME = 'Promise.race([new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))), new Promise((r) => setTimeout(r, 500))])';
 
-async function captureViews(windowService, dir, { eqTest = false } = {}) {
+async function captureViews(windowService, dir, { eqTest = false, eqEdit = null } = {}) {
   fs.mkdirSync(dir, { recursive: true });
   const wc = windowService.webContents;
   const run = (js) => wc.executeJavaScript(js);
@@ -51,8 +51,49 @@ async function captureViews(windowService, dir, { eqTest = false } = {}) {
     await shot('eqtest');
     report.eqTest = await run('window.__nenad.store.eqTest');
   }
+  if (eqEdit) report.eqEdit = await editCurve(wc, run, shot, eqEdit);
   fs.writeFileSync(path.join(dir, 'report.json'), JSON.stringify(report, null, 2));
   app.quit();
+}
+
+// Drives the curve editor with real mouse input: drags point 1, widens it with the wheel and
+// double-clicks to add a filter, then returns the config.txt that was written.
+async function editCurve(wc, run, shot, configDir) {
+  await run(`document.getElementById('live-pop').style.cssText = ''; window.__nenad.go('equalizer')`);
+  await wait(1500);
+  const at = async (sel) => run(`(() => { const r = document.querySelector('${sel}').getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }; })()`);
+  const mouse = (type, x, y, extra = {}) => wc.sendInputEvent({ type, x, y, button: 'left', clickCount: 1, ...extra });
+  const p = await at('.eq-point[data-id] circle:last-of-type');
+  mouse('mouseMove', p.x, p.y);
+  mouse('mouseDown', p.x, p.y);
+  for (let i = 1; i <= 10; i++) {
+    mouse('mouseMove', p.x + i * 12, p.y - i * 5);
+    await wait(40);
+  }
+  mouse('mouseUp', p.x + 120, p.y - 50);
+  await wait(300);
+  wc.sendInputEvent({ type: 'mouseWheel', x: p.x + 120, y: p.y - 50, deltaX: 0, deltaY: 120, wheelTicksY: 1 });
+  await wait(300);
+  const empty = await run(`(() => { const r = document.getElementById('eq-svg').getBoundingClientRect(); return { x: Math.round(r.left + r.width * 0.62), y: Math.round(r.top + r.height * 0.2) }; })()`);
+  mouse('mouseDown', empty.x, empty.y);
+  mouse('mouseUp', empty.x, empty.y);
+  mouse('mouseDown', empty.x, empty.y, { clickCount: 2 });
+  mouse('mouseUp', empty.x, empty.y, { clickCount: 2 });
+  await wait(1500);
+  await run(NEXT_FRAME);
+  await shot('equalizer-edited');
+  const result = {
+    status: await run(`document.getElementById('eq-status').innerText`),
+    rows: await run(`document.querySelectorAll('#eq-rows tr[data-id]').length`),
+    config: fs.readFileSync(path.join(configDir, 'config.txt'), 'utf8'),
+  };
+  // Ctrl+Z takes the added filter away again
+  wc.sendInputEvent({ type: 'keyDown', keyCode: 'Z', modifiers: ['control'] });
+  wc.sendInputEvent({ type: 'keyUp', keyCode: 'Z', modifiers: ['control'] });
+  await wait(1000);
+  result.rowsAfterUndo = await run(`document.querySelectorAll('#eq-rows tr[data-id]').length`);
+  result.configAfterUndo = fs.readFileSync(path.join(configDir, 'config.txt'), 'utf8');
+  return result;
 }
 
 module.exports = { captureViews };

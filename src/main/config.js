@@ -11,6 +11,10 @@ module.exports = Object.freeze({
   // development aid: save a screenshot of every view into this folder and quit
   SHOTS_DIR: process.env.NENAD_SHOTS || null,
   SHOTS_EQTEST: !!process.env.NENAD_SHOTS_EQTEST,
+  // with NENAD_EQAPO_CONFIG: also drags a point of the curve editor and records the result
+  SHOTS_EQEDIT: !!process.env.NENAD_SHOTS_EQEDIT,
+  // development aid: read and write this Equalizer APO config folder instead of the installed one
+  EQAPO_CONFIG_DIR: process.env.NENAD_EQAPO_CONFIG || null,
 
   paths: Object.freeze({
     root: ROOT,

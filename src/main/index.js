@@ -22,7 +22,7 @@ if (!app.requestSingleInstanceLock()) {
     application.start();
 
     if (config.DEV) require('./dev/devtools').attach(application.window, config.paths.renderer);
-    if (config.SHOTS_DIR) require('./dev/capture').captureViews(application.window, config.SHOTS_DIR, { eqTest: config.SHOTS_EQTEST });
+    if (config.SHOTS_DIR) require('./dev/capture').captureViews(application.window, config.SHOTS_DIR, { eqTest: config.SHOTS_EQTEST, eqEdit: config.SHOTS_EQEDIT && config.EQAPO_CONFIG_DIR });
   });
 
   app.on('before-quit', () => application && application.stop());

@@ -126,6 +126,7 @@ export function bindActions() {
   });
 
   window.addEventListener('keydown', (e) => {
-    if (e.ctrlKey && /^[1-7]$/.test(e.key)) go(Object.keys(VIEWS)[+e.key - 1]);
+    const views = Object.keys(VIEWS);
+    if (e.ctrlKey && /^[1-9]$/.test(e.key) && +e.key <= views.length) go(views[+e.key - 1]);
   });
 }

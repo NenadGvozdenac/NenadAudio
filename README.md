@@ -8,6 +8,7 @@ A Windows 11 desktop app that shows, live, what is happening with sound on your 
 
 - **Switch your output or input in one click**, for example from headphones to the monitor speakers, and see the level, volume and format of each.
 - **Find out which app is playing where**, and set the volume of each app.
+- **Shape your sound with an equalizer curve**: drag points on the Equalizer APO curve and hear the change right away.
 - **Check that your equalizer really works.** Equalizer APO can be installed and still be ignored by Windows; the app shows the effect chain of every device and can test it with a short tone.
 - **Keep an eye on batteries** of the mouse, keyboard, phone and game controller, with an estimate of the time left.
 - **Live in the tray**: start with Windows and show battery levels when you hover the tray icon.
@@ -22,7 +23,7 @@ The app updates itself: at startup it checks GitHub for a newer release, downloa
 
 ## How to use it
 
-The sidebar lists the pages (`Ctrl+1` to `Ctrl+7`), the battery levels of your connected devices and, at the bottom, Settings. The **Live** pill in the top right counts every connected device; hover it to see all of them with their battery level.
+The sidebar lists the pages (`Ctrl+1` to `Ctrl+8`), the battery levels of your connected devices and, at the bottom, Settings. The **Live** pill in the top right counts every connected device; hover it to see all of them with their battery level.
 
 ![Connected devices](docs/screenshots/live-popover.png)
 
@@ -67,8 +68,23 @@ Every app that has sound open, grouped by device, with its live level and its ow
 ![Software and effects](docs/screenshots/software.png)
 
 - **How audio reaches the active output**: apps, the Windows audio engine, the effects (APO) in order, and the hardware. Struck-through effects are not applied.
-- **Equalizer**: if Equalizer APO is installed, the devices it is installed on, the preamp, every filter and the resulting frequency curve, updated as soon as you change `config.txt`. **Test with a tone** plays a quiet 1.5 second tone and records it back to check that the curve is really applied; **Check as administrator** checks the modules loaded in the Windows audio engine instead. **Editor** and **Devices** open Equalizer APO's own tools.
+- **Equalizer**: if Equalizer APO is installed, the devices it is installed on, the preamp, every filter and the resulting frequency curve, updated as soon as you change `config.txt`. **Test with a tone** plays a quiet 1.5 second tone and records it back to check that the curve is really applied; **Check as administrator** checks the modules loaded in the Windows audio engine instead. **Edit curve** opens the Equalizer page; **APO Editor** and **Devices** open Equalizer APO's own tools.
 - **Effects (APO) per device** and **Audio software found**: which audio programs are installed or running (Realtek Audio Console, NVIDIA, G HUB, Discord, Voicemeeter, Dolby...) and on which device each one is active.
+
+### Equalizer
+
+![Equalizer](docs/screenshots/equalizer.png)
+
+A curve editor for Equalizer APO. Every change is written to `config.txt` at once, and Equalizer APO applies it to the sound by itself, so you hear it while you drag.
+
+- **Drag a point** to change its frequency and gain; hold **Shift** for fine steps. **Scroll over a point** to make it narrower or wider (Q).
+- **Double-click** the chart to add a peak filter there, or use **Add filter**. Select a point and press **Delete** to remove it; the arrow keys nudge it.
+- The table below the chart lists every filter with its type (peak, shelves, low- and high-pass, notch...), frequency, gain and width; type values directly or use the arrow keys in a field.
+- **Preamp** lowers the whole curve. When boosts push it above 0 dB the page warns that it can clip, and **Auto preamp** sets the preamp so the curve peaks at 0 dB.
+- **Bypass** plays the sound without the curve to compare. **Undo** / **Redo** (`Ctrl+Z` / `Ctrl+Y`) and **Revert** (back to the curve you had when you opened the page) are always available.
+- Before its first change in a session, the app copies `config.txt` to its **Backups** folder (the last 20 copies are kept).
+
+Only the `Preamp` and `Filter` lines of `config.txt` are replaced; comments, `Include` files, graphic EQ and other commands stay as they are, and what included files add is drawn as a grey curve. A `config.txt` that uses `Device`, `Channel` or `Stage` sections is shown read-only; edit it with the Equalizer APO Editor.
 
 ### Settings
 
@@ -107,7 +123,7 @@ src/
     services/               one responsibility each: native helper, G HUB, battery history,
                             Equalizer APO config, launcher, startup, tray, window, settings
     domain/                 pure logic (tray battery summary)
-    eqapo/parser.js         Equalizer APO config parser
+    eqapo/                  Equalizer APO config parser and writer (curve editor)
     dev/                    live reload / DevTools, screenshot runner
   preload/index.js          window.api bridge for the sandboxed renderer
   renderer/
@@ -117,7 +133,7 @@ src/
       domain/               pure logic: audio labels, APO, EQ math and tone test, peripherals, software catalog
       state/selectors.js    store + domain, the only way views read data
       components/           meters, volume, illustrations, battery card, small audio pieces
-      views/                one module per page (software/ split in three)
+      views/                one module per page (software/ and equalizer/ split into parts)
       shell/                router, sidebar, live pill, user actions, sync with the main process
 ```
 

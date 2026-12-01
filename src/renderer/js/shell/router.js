@@ -7,6 +7,7 @@ import { batteriesView, FIT_LIMIT } from '../views/batteries.js';
 import { devicesView } from '../views/devices.js';
 import { appsView } from '../views/apps.js';
 import { softwareView } from '../views/software/index.js';
+import { equalizerSignature, equalizerView, patchEqualizer } from '../views/equalizer/index.js';
 import { settingsView } from '../views/settings.js';
 import { peripherals } from '../state/selectors.js';
 import { collectMeters } from '../components/meters.js';
@@ -15,7 +16,7 @@ import { renderSidebar } from './sidebar.js';
 import { renderLivePill } from './live-pill.js';
 import { renderUpdateToast } from './update-toast.js';
 
-// Order matches the sidebar, so Ctrl+1..7 follow it.
+// Order matches the sidebar, so Ctrl+1..8 follow it.
 export const VIEWS = {
   overview: overviewView,
   batteries: batteriesView,
@@ -23,6 +24,7 @@ export const VIEWS = {
   inputs: () => devicesView('capture'),
   apps: appsView,
   software: softwareView,
+  equalizer: equalizerView,
   settings: settingsView,
 };
 
@@ -33,6 +35,8 @@ function signature() {
   const st = store.state;
   if (!st) return 'none';
   const view = store.view;
+  // the equalizer page repaints itself, rebuilding it would interrupt dragging and typing
+  if (view === 'equalizer') return `${view}#${equalizerSignature()}`;
   const devs = st.devices.map((d) => [d.key, d.state, d.name, d.apos.length, d.sysFxDisabled, d.monitoring, d.rate, d.bits, d.mute, d.flow === 'capture' && d.volume < 0.25].join(':')).join('|');
   const sess = st.sessions.map((s) => [s.key, s.devKey, s.state, s.pid, store.icons[s.path] ? 1 : 0].join(':')).join('|');
   return [
@@ -71,6 +75,7 @@ export function render(force = false) {
     collectMeters();
   }
   patchVolumes();
+  if (store.view === 'equalizer') patchEqualizer();
 }
 
 export function go(view) {

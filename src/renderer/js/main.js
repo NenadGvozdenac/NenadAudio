@@ -5,10 +5,12 @@ import { startMeterLoop } from './components/meters.js';
 import { go, render } from './shell/router.js';
 import { bindActions, runEqTestOnActiveOutput } from './shell/actions.js';
 import { startSync } from './shell/sync.js';
+import { bindEqualizer } from './views/equalizer/index.js';
 
 async function main() {
   $$('[data-icon]').forEach((el) => (el.outerHTML = icon(el.dataset.icon, 18)));
   bindActions();
+  bindEqualizer();
   subscribe(() => render());
   await startSync();
   render(true);
