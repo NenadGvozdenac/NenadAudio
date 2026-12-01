@@ -1,6 +1,6 @@
 // Points the download buttons straight at the installer of the latest release and shows its
 // version. Without this (offline, GitHub API limit) they open the release page instead.
-const REPO = 'NenadGvozdenac/NenadAudio';
+const REPO = 'NenadGvozdenac/NenadUtility';
 
 async function latestRelease() {
   const res = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { headers: { Accept: 'application/vnd.github+json' } });

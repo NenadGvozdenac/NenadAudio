@@ -15,7 +15,7 @@ A Windows 11 desktop app that shows, live, what is happening with sound on your 
 
 ## Install
 
-1. Download `NenadUtility-Setup-<version>.exe` from the [latest release](https://github.com/NenadGvozdenac/NenadAudio/releases/latest).
+1. Download `NenadUtility-Setup-<version>.exe` from the [latest release](https://github.com/NenadGvozdenac/NenadUtility/releases/latest).
 2. Run it. The installer is not code-signed, so Windows SmartScreen may warn you: choose **More info** and then **Run anyway**.
 3. Pick the install folder; the installer adds Start menu and desktop shortcuts and an uninstaller in Windows Settings > Apps.
 
