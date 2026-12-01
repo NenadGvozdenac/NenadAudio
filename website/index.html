@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Nenad Utility: sound and batteries for Windows, in one window</title>
+  <meta name="description" content="A free Windows 11 app that shows your active audio devices, which app plays where, an Equalizer APO curve editor and the battery of your mouse, keyboard, phone and controller." />
+  <meta name="theme-color" content="#0a0c11" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Nenad Utility" />
+  <meta property="og:description" content="Your PC's sound and batteries, in one window. Free for Windows 11." />
+  <meta property="og:image" content="https://raw.githubusercontent.com/NenadGvozdenac/NenadAudio/main/app/docs/screenshots/overview.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" type="image/png" href="/assets/icon.png" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="nav" id="nav">
+    <div class="wrap nav-inner">
+      <a class="brand" href="#top" aria-label="Nenad Utility home">
+        <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
+        <strong>Nenad Utility</strong>
+      </a>
+      <nav class="nav-links" aria-label="Sections">
+        <a href="#features">Features</a>
+        <a href="#equalizer">Equalizer</a>
+        <a href="#batteries">Batteries</a>
+        <a href="#install">Install</a>
+        <a href="https://github.com/NenadGvozdenac/NenadAudio" target="_blank" rel="noopener">Source</a>
+      </nav>
+      <a class="btn primary sm" href="https://github.com/NenadGvozdenac/NenadAudio/releases/latest" data-download><svg class="i" aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></svg> Download</a>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- hero -->
+    <section class="hero">
+      <div class="wrap">
+        <p class="eyebrow"><svg class="i" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/><path d="M20 2v4"/><path d="M22 4h-4"/><circle cx="4" cy="20" r="2"/></svg> Free for Windows 11</p>
+        <h1>Your PC's sound and batteries,<br /><span class="grad">in one window.</span></h1>
+        <p class="lead">See which output and input are active, which app plays where and how your equalizer shapes the sound. Draw your EQ curve and hear it change while you drag. And keep an eye on the battery of your mouse, keyboard, phone and controller.</p>
+        <div class="cta">
+          <a class="btn primary" href="https://github.com/NenadGvozdenac/NenadAudio/releases/latest" data-download><svg class="i" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></svg> Download for Windows</a>
+          <a class="btn" href="https://github.com/NenadGvozdenac/NenadAudio" target="_blank" rel="noopener"><svg class="i" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m16 18 6-6-6-6"/><path d="m8 6-6 6 6 6"/></svg> Source on GitHub</a>
+        </div>
+        <p class="meta" id="release-meta">Windows 10 / 11, 64-bit · Updates itself</p>
+        <figure class="shot hero-shot">
+          <img src="/assets/screens/overview.png" width="1680" height="1050" alt="Nenad Utility overview: the active headphones output and microphone input with level meters, volume and a device switcher" />
+        </figure>
+      </div>
+    </section>
+
+    <!-- features -->
+    <section class="section" id="features">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">What it is for</p>
+          <h2>Everything Windows hides in five different settings pages</h2>
+        </div>
+        <div class="features">
+          <article class="feature">
+            <span class="tile"><svg class="i" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/></svg></span>
+            <h3>Switch devices in one click</h3>
+            <p>Move from headphones to speakers, or to another microphone, for every app and call at once.</p>
+          </article>
+          <article class="feature">
+            <span class="tile"><svg class="i" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M10 4v4"/><path d="M2 8h20"/><path d="M6 4v4"/></svg></span>
+            <h3>See which app plays where</h3>
+            <p>Every app with sound open, its live level and its own volume and mute.</p>
+          </article>
+          <article class="feature">
+            <span class="tile pink"><svg class="i" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="19" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><path d="M5 17A12 12 0 0 1 17 5"/></svg></span>
+            <h3>Draw your EQ curve</h3>
+            <p>Drag points on the Equalizer APO curve and hear the change while you drag.</p>
+          </article>
+          <article class="feature">
+            <span class="tile green"><svg class="i" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg></span>
+            <h3>Know your EQ is really on</h3>
+            <p>A quiet test tone proves Equalizer APO is processing your output. No administrator rights needed.</p>
+          </article>
+          <article class="feature">
+            <span class="tile green"><svg class="i" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14v-4"/><path d="M22 14v-4"/><path d="M6 14v-4"/><rect x="2" y="6" width="16" height="12" rx="2"/></svg></span>
+            <h3>Every battery at a glance</h3>
+            <p>Mouse, keyboard, phone and controller, with the time left learned from how you use them.</p>
+          </article>
+          <article class="feature">
+            <span class="tile"><svg class="i" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 15h18"/></svg></span>
+            <h3>Lives in the tray</h3>
+            <p>Starts with Windows and stays next to the clock. Hover the icon to see your battery levels.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- overview -->
+    <section class="section showcase">
+      <div class="wrap split">
+        <div class="copy">
+          <p class="eyebrow"><svg class="i" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/></svg> Overview</p>
+          <h2>The active output and input, drawn to match</h2>
+          <p>Headphones look like headphones, speakers like speakers, and the picture moves with the sound. Below each one: the format, the effects in use, a live level meter, the volume and a list of the other devices to switch to.</p>
+          <ul class="checks">
+            <li><svg class="i" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg> Follows the icon you picked in the Windows Sound panel</li>
+            <li><svg class="i" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg> Volume and mute for the device and for every app</li>
+            <li><svg class="i" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg> The <b>Live</b> pill lists every connected device and its battery</li>
+          </ul>
+        </div>
+        <figure class="shot"><img src="/assets/screens/live-popover.png" width="1680" height="1050" loading="lazy" alt="The Live pill open, listing connected audio devices and battery levels" /></figure>
+      </div>
+    </section>
+
+    <!-- equalizer -->
+    <section class="section showcase" id="equalizer">
+      <div class="wrap split reverse">
+        <div class="copy">
+          <p class="eyebrow pink"><svg class="i" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 13a2 2 0 0 0 2-2V7a2 2 0 0 1 4 0v13a2 2 0 0 0 4 0V4a2 2 0 0 1 4 0v13a2 2 0 0 0 4 0v-4a2 2 0 0 1 2-2"/></svg> Equalizer</p>
+          <h2>A curve editor for Equalizer APO</h2>
+          <p>Equalizer APO is a free system-wide equalizer, and its text configuration is no fun to edit by hand. Here you shape the curve with the mouse, and every change is applied to the sound right away.</p>
+          <ul class="checks">
+            <li><svg class="i" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg> Drag a point for frequency and gain, scroll over it for width</li>
+            <li><svg class="i" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg> Double-click to add a filter: peak, shelves, low- and high-pass, notch</li>
+            <li><svg class="i" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg> Clipping warning and one-click <b>Auto preamp</b></li>
+            <li><svg class="i" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg> Bypass to compare, undo, redo and automatic backups</li>
+          </ul>
+        </div>
+        <figure class="shot"><img src="/assets/screens/equalizer.png" width="1680" height="1050" loading="lazy" alt="The Equalizer page: a frequency response curve with numbered filter points and a table of filters" /></figure>
+      </div>
+    </section>
+
+    <!-- software -->
+    <section class="section showcase">
+      <div class="wrap split">
+        <div class="copy">
+          <p class="eyebrow"><svg class="i" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="8" x="3" y="3" rx="2"/><path d="M7 11v4a2 2 0 0 0 2 2h4"/><rect width="8" height="8" x="13" y="13" rx="2"/></svg> Software &amp; effects</p>
+          <h2>See the whole path your sound takes</h2>
+          <p>From the apps, through the Windows audio engine and every effect (APO) in order, to the hardware. Equalizer APO can be installed and still be ignored by Windows: the app shows it, and a 1.5 second test tone proves the curve is really applied.</p>
+          <ul class="checks">
+            <li><svg class="i" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg> Effect chain of every device, ignored effects struck through</li>
+            <li><svg class="i" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg> Finds Realtek, NVIDIA, Dolby, Voicemeeter, G HUB, Discord and more</li>
+          </ul>
+        </div>
+        <figure class="shot"><img src="/assets/screens/software.png" width="1680" height="1050" loading="lazy" alt="The Software and effects page: the signal chain from apps to hardware and the Equalizer APO card" /></figure>
+      </div>
+    </section>
+
+    <!-- batteries -->
+    <section class="section showcase" id="batteries">
+      <div class="wrap split reverse">
+        <div class="copy">
+          <p class="eyebrow green"><svg class="i" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14v-4"/><path d="M22 14v-4"/><path d="M6 14v-4"/><rect x="2" y="6" width="16" height="12" rx="2"/></svg> Batteries</p>
+          <h2>Every wireless device, with time left</h2>
+          <p>One card per device with its level, whether it is charging and how long it will last. For devices that only report a percentage, the app learns how fast the battery drops.</p>
+          <div class="sources">
+            <span><svg class="i" aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="7"/><path d="M12 6v4"/></svg> Logitech G HUB</span>
+            <span><svg class="i" aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 7 10 10-5 5V2l5 5L7 17"/></svg> Bluetooth</span>
+            <span><svg class="i" aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2" ry="2"/><path d="M12 18h.01"/></svg> Phone Link</span>
+            <span><svg class="i" aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" x2="10" y1="11" y2="11"/><line x1="8" x2="8" y1="9" y2="13"/><line x1="15" x2="15.01" y1="12" y2="12"/><line x1="18" x2="18.01" y1="10" y2="10"/><path d="M17.32 5H6.68a4 4 0 0 0-3.978 3.59c-.006.052-.01.101-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258-.007-.05-.011-.1-.017-.151A4 4 0 0 0 17.32 5z"/></svg> DualSense</span>
+          </div>
+        </div>
+        <figure class="shot"><img src="/assets/screens/batteries.png" width="1680" height="1050" loading="lazy" alt="The Batteries page with cards for a mouse, keyboard, phone and controller" /></figure>
+      </div>
+    </section>
+
+    <!-- gallery -->
+    <section class="section">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">And more</p>
+          <h2>Every device, every app, your settings</h2>
+        </div>
+        <div class="gallery">
+          <figure class="shot"><img src="/assets/screens/outputs.png" width="1680" height="1050" loading="lazy" alt="The Outputs page listing playback devices with format and effects" /><figcaption>Outputs and inputs with format, connection and effects</figcaption></figure>
+          <figure class="shot"><img src="/assets/screens/apps.png" width="1680" height="1050" loading="lazy" alt="The Apps page with each app's level and volume" /><figcaption>Apps with sound, grouped by device</figcaption></figure>
+          <figure class="shot"><img src="/assets/screens/settings.png" width="1680" height="1050" loading="lazy" alt="The Settings page with start with Windows, tray and update options" /><figcaption>Start with Windows, tray and updates</figcaption></figure>
+        </div>
+      </div>
+    </section>
+
+    <!-- install -->
+    <section class="section" id="install">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">Install</p>
+          <h2>Up and running in a minute</h2>
+        </div>
+        <ol class="steps">
+          <li>
+            <span class="num">1</span>
+            <h3>Download the installer</h3>
+            <p><a href="https://github.com/NenadGvozdenac/NenadAudio/releases/latest" data-download>NenadUtility-Setup.exe</a> from the latest release on GitHub.</p>
+          </li>
+          <li>
+            <span class="num">2</span>
+            <h3>Run it</h3>
+            <p>The installer is not code-signed, so Windows SmartScreen may warn you: choose <b>More info</b>, then <b>Run anyway</b>.</p>
+          </li>
+          <li>
+            <span class="num">3</span>
+            <h3>That's it</h3>
+            <p>The app checks for new versions at startup and updates itself in the background.</p>
+          </li>
+        </ol>
+        <div class="facts">
+          <span><svg class="i" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg> No account, no telemetry. The only connection it makes is to GitHub, to check for updates.</span>
+          <span><svg class="i" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20v2"/><path d="M12 2v2"/><path d="M17 20v2"/><path d="M17 2v2"/><path d="M2 12h2"/><path d="M2 17h2"/><path d="M2 7h2"/><path d="M20 12h2"/><path d="M20 17h2"/><path d="M20 7h2"/><path d="M7 20v2"/><path d="M7 2v2"/><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="8" y="8" width="8" height="8" rx="1"/></svg> Runs without administrator rights. A small native helper reads Windows Core Audio directly.</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="section final">
+      <div class="wrap">
+        <h2>Hear and see what your PC is doing.</h2>
+        <a class="btn primary" href="https://github.com/NenadGvozdenac/NenadAudio/releases/latest" data-download><svg class="i" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></svg> Download for Windows</a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <span class="brand"><span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span><span></span></span> Nenad Utility</span>
+      <span>Made by Nenad Gvozdenac · <a href="https://github.com/NenadGvozdenac/NenadAudio" target="_blank" rel="noopener">GitHub</a> · <a href="https://github.com/NenadGvozdenac/NenadAudio/releases" target="_blank" rel="noopener">Releases</a></span>
+      <span class="small">Icons by Lucide. Device names, logos and product photos belong to their makers.</span>
+    </div>
+  </footer>
+
+  <script src="/main.js" defer></script>
+</body>
+</html>

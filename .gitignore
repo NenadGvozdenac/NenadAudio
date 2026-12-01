@@ -1,5 +1,10 @@
 node_modules/
 dist/
-native/bin/
-src/renderer/vendor/
 *.log
+
+# app: build output of scripts/prepare.js
+app/native/bin/
+app/src/renderer/vendor/
+
+# website: Vercel CLI link
+.vercel/

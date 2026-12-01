@@ -2,7 +2,7 @@
 
 A Windows 11 desktop app that shows, live, what is happening with sound on your PC and how much battery your wireless devices have left: which output and input are active, how loud everything is, which app plays where, which effects shape the sound (Equalizer APO, Realtek...) and the battery of your mouse, keyboard, phone and controller, all in one window.
 
-![Overview](docs/screenshots/overview.png)
+![Overview](app/docs/screenshots/overview.png)
 
 ## What it is for
 
@@ -25,7 +25,7 @@ The app updates itself: at startup it checks GitHub for a newer release, downloa
 
 The sidebar lists the pages (`Ctrl+1` to `Ctrl+8`), the battery levels of your connected devices and, at the bottom, Settings. The **Live** pill in the top right counts every connected device; hover it to see all of them with their battery level.
 
-![Connected devices](docs/screenshots/live-popover.png)
+![Connected devices](app/docs/screenshots/live-popover.png)
 
 ### Overview
 
@@ -35,7 +35,7 @@ If the microphone meter stays empty, click **Input metering off · turn on**. To
 
 ### Batteries
 
-![Batteries](docs/screenshots/batteries.png)
+![Batteries](app/docs/screenshots/batteries.png)
 
 One card per wireless device, with its level, whether it is charging and the time left. Where the level comes from:
 
@@ -51,7 +51,7 @@ For devices that only report a percentage, the app learns how fast the battery d
 
 ### Outputs and Inputs
 
-![Outputs](docs/screenshots/outputs.png)
+![Outputs](app/docs/screenshots/outputs.png)
 
 Every playback and recording device with its format (kHz, bit depth, channels), connection, type, audio enhancements, effect chain (APO) and the apps using it. **Set default** makes a device the default one, the phone button makes it the communications device (calls, Discord). Disabled and unplugged devices are listed under **Inactive devices**.
 
@@ -59,13 +59,13 @@ The device type follows the icon you pick in the Windows Sound control panel (Pr
 
 ### Apps
 
-![Apps](docs/screenshots/apps.png)
+![Apps](app/docs/screenshots/apps.png)
 
 Every app that has sound open, grouped by device, with its live level and its own volume and mute. **Show silent sessions** also lists apps that have the device open without playing.
 
 ### Software & effects
 
-![Software and effects](docs/screenshots/software.png)
+![Software and effects](app/docs/screenshots/software.png)
 
 - **How audio reaches the active output**: apps, the Windows audio engine, the effects (APO) in order, and the hardware. Struck-through effects are not applied.
 - **Equalizer**: if Equalizer APO is installed, the devices it is installed on, the preamp, every filter and the resulting frequency curve, updated as soon as you change `config.txt`. **Test with a tone** plays a quiet 1.5 second tone and records it back to check that the curve is really applied; **Check as administrator** checks the modules loaded in the Windows audio engine instead. **Edit curve** opens the Equalizer page; **APO Editor** and **Devices** open Equalizer APO's own tools.
@@ -73,7 +73,7 @@ Every app that has sound open, grouped by device, with its live level and its ow
 
 ### Equalizer
 
-![Equalizer](docs/screenshots/equalizer.png)
+![Equalizer](app/docs/screenshots/equalizer.png)
 
 A curve editor for Equalizer APO. Every change is written to `config.txt` at once, and Equalizer APO applies it to the sound by itself, so you hear it while you drag.
 
@@ -88,7 +88,7 @@ Only the `Preamp` and `Filter` lines of `config.txt` are replaced; comments, `In
 
 ### Settings
 
-![Settings](docs/screenshots/settings.png)
+![Settings](app/docs/screenshots/settings.png)
 
 - **Start with Windows**, optionally **hidden in the tray**.
 - **Keep running in the tray**: closing the window hides it next to the clock; click the icon to open it, right-click it to quit. Hovering it shows the battery levels.
@@ -97,11 +97,13 @@ Only the `Preamp` and `Filter` lines of `config.txt` are replaced; comments, `In
 
 ## How it works
 
-Electron cannot read Windows Core Audio or device properties by itself, so the app ships a small C# program, `NenadHelper.exe` (`native/src`). It uses the MMDevice / WASAPI / audio session APIs, SetupAPI, HID and the registry, and streams state to the app as JSON lines over stdout; commands go back over stdin. It is compiled with the `csc.exe` that ships with Windows (.NET Framework 4), so no .NET SDK is needed.
+Electron cannot read Windows Core Audio or device properties by itself, so the app ships a small C# program, `NenadHelper.exe` (`app/native/src`). It uses the MMDevice / WASAPI / audio session APIs, SetupAPI, HID and the registry, and streams state to the app as JSON lines over stdout; commands go back over stdin. It is compiled with the `csc.exe` that ships with Windows (.NET Framework 4), so no .NET SDK is needed.
 
 To get a microphone level from Windows, the helper keeps a shared-mode stream open on the input, so Windows shows the microphone as in use. Nothing is recorded. Input metering is off by default and can be turned on in Settings or on the Inputs page.
 
 ## Architecture
+
+The repository has two parts: the desktop app in `app/` and its showcase website in `website/`. Inside `app/`:
 
 ```
 native/src/                 C# helper (NenadHelper.exe)
@@ -141,9 +143,10 @@ Data flows one way: the helper and G HUB feed services in the main process, `app
 
 ## Building from source
 
-Requires Windows 10/11 x64 and Node.js 20 or newer.
+Requires Windows 10/11 x64 and Node.js 20 or newer. The npm commands run in `app/`:
 
 ```bash
+cd app
 npm install
 npm run dev        # development mode, see below
 npm start          # compiles the helper, copies icons and starts the app
@@ -151,19 +154,19 @@ npm run dist           # builds the installer dist/NenadUtility-Setup-<version>.
 npm run dist:portable  # builds a single portable exe instead
 ```
 
-With GNU Make installed (`winget install ezwinports.make`) the same tasks are available as `make install`, `make dev`, `make start`, `make exe` (installer, old builds in `dist/` are removed first), `make portable`, `make clean` and `make clean-all`; `make` alone lists them.
+With GNU Make installed (`winget install ezwinports.make`) the same tasks are available, from the repository root or from `app/`, as `make install`, `make dev`, `make start`, `make exe` (installer, old builds in `dist/` are removed first), `make portable`, `make clean` and `make clean-all`; `make` alone lists them.
 
 ### Releases and automatic updates
 
-`.github/workflows/release.yml` runs on every push to `main`. When the version in `package.json` has no GitHub Release yet, it builds the installer on a Windows runner and publishes it as release `v<version>` (installer, blockmap and `latest.yml`). To ship a new version: `make release V=2.4.0`, which sets the version, commits and pushes.
+`.github/workflows/release.yml` runs on every push to `main` that changes `app/`. When the version in `app/package.json` has no GitHub Release yet, it builds the installer on a Windows runner and publishes it as release `v<version>` (installer, blockmap and `latest.yml`). To ship a new version: `make release V=2.4.0`, which sets the version, commits and pushes.
 
-The installed app checks the latest release at startup and every 6 hours (`src/main/services/updater.js`, electron-updater) and downloads a newer version in the background. When it is ready, the app restarts into it after a 10 second countdown, or right away while the window is hidden in the tray; "Later" installs it on the next quit. The portable exe and the development build do not update themselves.
+The installed app checks the latest release at startup and every 6 hours (`app/src/main/services/updater.js`, electron-updater) and downloads a newer version in the background. When it is ready, the app restarts into it after a 10 second countdown, or right away while the window is hidden in the tray; "Later" installs it on the next quit. The portable exe and the development build do not update themselves.
 
 The installer lets you choose the install folder, creates Start menu and desktop shortcuts, and registers an uninstaller in Windows Settings > Apps.
 
 ### Development mode
 
-`npm run dev` starts the app and keeps watching the source:
+`npm run dev` (in `app/`, or `make dev`) starts the app and keeps watching the source:
 
 - `src/renderer` (UI, styles): the window reloads in place
 - `src/main`, `src/preload`, `src/shared`: the app restarts
@@ -173,6 +176,12 @@ The installer lets you choose the install folder, creates Start menu and desktop
 
 The app is not run in Docker: it needs the Windows audio engine, the registry, a desktop session and local services such as G HUB, none of which a container can reach.
 
+## Website
+
+`website/` is a static page (HTML, CSS and a little JavaScript, no build step) that presents the app. Its download buttons link to the installer of the latest GitHub Release. Preview it with `make website` (http://localhost:3000).
+
+To publish it on Vercel, import this repository and set **Root Directory** to `website` (framework preset **Other**, no build command). Every push to `main` then redeploys it. The screenshots in `website/assets/screens` are copies of `app/docs/screenshots`.
+
 ## Credits
 
-The product photos in `src/renderer/assets/devices` are official images from Logitech, Keychron, Samsung and Sony, used only to illustrate the author's own devices. They belong to their makers.
+The product photos in `app/src/renderer/assets/devices` are official images from Logitech, Keychron, Samsung and Sony, used only to illustrate the author's own devices. They belong to their makers.
