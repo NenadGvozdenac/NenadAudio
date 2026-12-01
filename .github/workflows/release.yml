@@ -51,6 +51,19 @@ jobs:
         if: steps.existing.outputs.released == 'false'
         run: npm ci
 
+      # GitHub only publishes a release for an existing tag
+      - name: Tag v${{ steps.version.outputs.version }}
+        if: steps.existing.outputs.released == 'false'
+        shell: bash
+        run: |
+          tag="v${{ steps.version.outputs.version }}"
+          if git ls-remote --exit-code --tags origin "refs/tags/$tag" > /dev/null; then
+            echo "$tag already exists"
+          else
+            git tag "$tag"
+            git push origin "$tag"
+          fi
+
       # compiles the C# helper with the csc.exe that ships with Windows, then builds and uploads
       # the installer, its blockmap and latest.yml (what the app's updater reads)
       - name: Build and publish v${{ steps.version.outputs.version }}
