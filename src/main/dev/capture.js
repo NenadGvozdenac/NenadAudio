@@ -25,7 +25,11 @@ async function captureViews(windowService, dir, { eqTest = false } = {}) {
     await run(`window.__nenad.go('${view}')`);
     await wait(2500);
     await run(NEXT_FRAME);
-    report.views[view] = await run(`({ title: document.querySelector('#view h1')?.textContent, cards: document.querySelectorAll('#view .card').length })`);
+    report.views[view] = await run(`({
+      title: document.querySelector('#view h1')?.textContent,
+      cards: document.querySelectorAll('#view .card').length,
+      batteries: [...document.querySelectorAll('#view .bat-card')].map((c) => c.innerText.split('\\n').map((s) => s.trim()).filter(Boolean).join(' | ')),
+    })`);
     await shot(view);
     const height = await run(`document.getElementById('view').scrollHeight`);
     if (height > 900) {

@@ -10,6 +10,7 @@ export const store = {
   batteries: null, // Bluetooth / DualSense battery levels
   // from other services
   ghub: null, // Logitech G HUB devices
+  phoneLink: null, // exact phone battery from Microsoft Phone Link
   estimates: {}, // learned battery time left
   eq: null, // parsed Equalizer APO config
   settings: {},

@@ -17,6 +17,7 @@ export async function startSync() {
     helperRunning: snap.helperRunning,
     batteries: snap.batteries,
     ghub: snap.ghub,
+    phoneLink: snap.phoneLink,
     estimates: snap.estimates || {},
     settings: snap.settings || {},
   });
@@ -36,6 +37,7 @@ export async function startSync() {
   api.on(EVENTS.EQ_CHANGED, (eq) => update({ eq }));
   api.on(EVENTS.BLUETOOTH, (batteries) => update({ batteries }));
   api.on(EVENTS.GHUB, (ghub) => update({ ghub }));
+  api.on(EVENTS.PHONE_LINK, (phoneLink) => update({ phoneLink }));
   api.on(EVENTS.ESTIMATES, (estimates) => update({ estimates: estimates || {} }));
 
   if (store.state && store.state.eqapo) loadEqConfig();

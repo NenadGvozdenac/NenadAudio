@@ -1,7 +1,7 @@
 {
   "name": "nenad-utility",
   "productName": "Nenad Utility",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Windows utility: live audio outputs, inputs, apps, audio software and device batteries",
   "main": "src/main/index.js",
   "author": "Nenad",

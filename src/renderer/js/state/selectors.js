@@ -61,4 +61,4 @@ export const software = () => detectSoftware({
 
 export const installedSoftwareCount = () => software().filter((x) => x.installed).length + (store.state && store.state.eqapo ? 1 : 0);
 
-export const peripherals = () => buildPeripherals({ ghub: store.ghub, batteries: store.batteries, estimates: store.estimates });
+export const peripherals = () => buildPeripherals({ ghub: store.ghub, batteries: store.batteries, phoneLink: store.phoneLink, estimates: store.estimates });

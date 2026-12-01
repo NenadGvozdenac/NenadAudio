@@ -13,6 +13,7 @@ const EVENTS = [
   'batteries:bluetooth',
   'batteries:ghub',
   'batteries:estimates',
+  'batteries:phone-link',
 ];
 
 contextBridge.exposeInMainWorld('api', {

@@ -6,6 +6,7 @@ const { JsonStore } = require('./util/json-store');
 const { SettingsService } = require('./services/settings');
 const { NativeHelperService } = require('./services/native-helper');
 const { GhubService } = require('./services/ghub');
+const { PhoneLinkService } = require('./services/phone-link');
 const { BatteryHistoryService } = require('./services/battery-history');
 const { EqApoService } = require('./services/eqapo');
 const { LauncherService } = require('./services/launcher');
@@ -28,6 +29,7 @@ function createApplication() {
   const history = new BatteryHistoryService(new JsonStore(config.paths.userFile('battery-history.json')));
   const helper = new NativeHelperService({ exePath: config.paths.helperExe(), inputMonitor: settings.get('inputMonitor') });
   const ghub = new GhubService();
+  const phoneLink = new PhoneLinkService();
   const eqapo = new EqApoService();
   const startup = new StartupService({ app, settings });
   const window = new WindowService({
@@ -52,7 +54,7 @@ function createApplication() {
   const settingsController = new SettingsController({ app, settings, helper, tray, startup, window });
 
   const refreshTooltip = () => {
-    tray.setTooltip(batteryTooltip(config.APP_NAME, ghub.snapshot().devices, helper.batteries && helper.batteries.devices));
+    tray.setTooltip(batteryTooltip(config.APP_NAME, ghub.snapshot().devices, helper.batteries && helper.batteries.devices, phoneLink.snapshot()));
   };
 
   // ------------------------------------------------------------------ events -> window
@@ -75,6 +77,13 @@ function createApplication() {
     window.send(event.GHUB, snapshot);
     refreshTooltip();
   });
+  phoneLink.on('change', (phone) => {
+    // exact level, so time-left estimates for the phone learn from it rather than the coarse Bluetooth value
+    if (phone && phone.connected) history.record('pl:' + phone.name, phone.battery, phone.charging);
+    window.send(event.PHONE_LINK, phone);
+    window.send(event.ESTIMATES, history.estimates());
+    refreshTooltip();
+  });
   eqapo.on('change', (cfg) => window.send(event.EQ_CHANGED, cfg));
 
   return {
@@ -94,6 +103,7 @@ function createApplication() {
         helperRunning: helper.running,
         batteries: helper.batteries,
         ghub: ghub.snapshot(),
+        phoneLink: phoneLink.snapshot(),
         estimates: history.estimates(),
         settings: settingsController.view(),
       };
@@ -102,6 +112,7 @@ function createApplication() {
     start() {
       helper.start();
       ghub.start();
+      phoneLink.start();
       window.create({ startHidden: startup.launchedHidden() && settings.get('tray') });
       tray.setEnabled(settings.get('tray'));
       refreshTooltip();
@@ -111,6 +122,7 @@ function createApplication() {
       lifecycle.quitting = true;
       helper.stop();
       ghub.stop();
+      phoneLink.stop();
       eqapo.dispose();
       tray.dispose();
       history.flush();

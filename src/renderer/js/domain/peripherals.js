@@ -34,8 +34,29 @@ function estimateFor(estimates, key) {
   return { learning: true };
 }
 
+// "Nenad's Galaxy S25 Ultra" and "nenads galaxy s25 ultra" are the same device.
+const sameDevice = (a, b) => {
+  const norm = (s) => (s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  return !!a && !!b && norm(a) === norm(b);
+};
+
+// Over Bluetooth Windows only knows the phone battery in 20 % steps (Hands-Free profile).
+// When Microsoft Phone Link reports the same phone, its exact level replaces the coarse one.
+function applyPhoneLink(list, phoneLink, estimates) {
+  if (!phoneLink || !phoneLink.connected) return;
+  const exact = {
+    pct: phoneLink.battery,
+    charging: phoneLink.charging,
+    full: phoneLink.charging && phoneLink.battery >= 100,
+    ...estimateFor(estimates, 'pl:' + phoneLink.name),
+  };
+  const phone = list.find((p) => sameDevice(p.name, phoneLink.name));
+  if (phone) Object.assign(phone, exact, { source: `${phone.source} · Phone Link` });
+  else list.push({ key: 'pl:' + phoneLink.name, name: phoneLink.name, kind: 'phone', source: 'Phone Link', ...exact });
+}
+
 // All connected peripherals with a known (or knowingly unknown) battery level.
-export function buildPeripherals({ ghub, batteries, estimates }) {
+export function buildPeripherals({ ghub, batteries, phoneLink, estimates }) {
   const list = [];
   for (const d of (ghub && ghub.devices) || []) {
     if (!d.hasBattery) continue;
@@ -53,6 +74,7 @@ export function buildPeripherals({ ghub, batteries, estimates }) {
       ...estimateFor(estimates, 'b:' + d.id),
     });
   }
+  applyPhoneLink(list, phoneLink, estimates);
   if (batteries && batteries.keychronLink && !list.some((p) => /keychron/i.test(p.name))) {
     list.push({ key: 'keychron-link', name: 'Keychron keyboard', kind: 'keyboard', pct: null, source: 'Keychron Link (2.4 GHz)', note: KEYCHRON_LINK_NOTE });
   }

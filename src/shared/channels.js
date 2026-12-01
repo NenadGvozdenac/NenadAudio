@@ -30,5 +30,6 @@ module.exports = Object.freeze({
     BLUETOOTH: 'batteries:bluetooth',
     GHUB: 'batteries:ghub',
     ESTIMATES: 'batteries:estimates',
+    PHONE_LINK: 'batteries:phone-link',
   }),
 });
