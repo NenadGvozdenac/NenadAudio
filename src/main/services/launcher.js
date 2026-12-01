@@ -82,14 +82,21 @@ class LauncherService {
     return `${parts[0]}_${parts[parts.length - 1]}`;
   }
 
+  // The elevated copy would find this instance's single-instance lock and exit at once, so the lock
+  // is released first and taken back if the UAC prompt is declined.
   relaunchAsAdmin() {
     return new Promise((resolve) => {
       const exe = process.env.PORTABLE_EXECUTABLE_FILE || process.execPath;
       const args = this.app.isPackaged ? '' : ` -ArgumentList '"${this.app.getAppPath()}"'`;
+      this.app.releaseSingleInstanceLock();
       execFile('powershell.exe', ['-NoProfile', '-Command', `Start-Process -FilePath '${exe}' -Verb RunAs${args}`], (err) => {
-        if (err) return resolve(false); // UAC prompt declined
+        if (err) {
+          // UAC prompt declined: keep running as before
+          this.app.requestSingleInstanceLock();
+          return resolve(false);
+        }
         resolve(true);
-        setTimeout(() => this.quit(), 300);
+        this.quit();
       });
     });
   }
