@@ -3,6 +3,9 @@
 # startup and updates itself (electron-updater, src/main/services/updater.js).
 #
 # To release: bump the version and push, e.g. `make release V=2.4.0`.
+#
+# The release is created here as a draft first: electron-builder uploads its files in parallel and,
+# left to create the release itself, can create two releases for the same tag.
 name: Release
 
 on:
@@ -20,23 +23,28 @@ concurrency:
 jobs:
   release:
     runs-on: windows-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
 
       - name: Read version
         id: version
         shell: bash
-        run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+        run: |
+          version=$(node -p "require('./package.json').version")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
 
-      - name: Check whether v${{ steps.version.outputs.version }} is already released
+      # a draft left behind by a failed run does not count as released
+      - name: Check whether ${{ steps.version.outputs.tag }} is already released
         id: existing
         shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view "v${{ steps.version.outputs.version }}" > /dev/null 2>&1; then
+          draft=$(gh release view "${{ steps.version.outputs.tag }}" --json isDraft -q .isDraft 2> /dev/null || echo missing)
+          if [ "$draft" = "false" ]; then
             echo "released=true" >> "$GITHUB_OUTPUT"
-            echo "v${{ steps.version.outputs.version }} is already released, nothing to do."
+            echo "${{ steps.version.outputs.tag }} is already released, nothing to do."
           else
             echo "released=false" >> "$GITHUB_OUTPUT"
           fi
@@ -51,23 +59,26 @@ jobs:
         if: steps.existing.outputs.released == 'false'
         run: npm ci
 
-      # GitHub only publishes a release for an existing tag
-      - name: Tag v${{ steps.version.outputs.version }}
+      - name: Create tag and draft release
         if: steps.existing.outputs.released == 'false'
         shell: bash
         run: |
-          tag="v${{ steps.version.outputs.version }}"
-          if git ls-remote --exit-code --tags origin "refs/tags/$tag" > /dev/null; then
-            echo "$tag already exists"
-          else
+          tag="${{ steps.version.outputs.tag }}"
+          if ! git ls-remote --exit-code --tags origin "refs/tags/$tag" > /dev/null; then
             git tag "$tag"
             git push origin "$tag"
           fi
+          if ! gh release view "$tag" > /dev/null 2>&1; then
+            gh release create "$tag" --draft --verify-tag --title "Nenad Utility ${{ steps.version.outputs.version }}" --generate-notes
+          fi
 
-      # compiles the C# helper with the csc.exe that ships with Windows, then builds and uploads
-      # the installer, its blockmap and latest.yml (what the app's updater reads)
-      - name: Build and publish v${{ steps.version.outputs.version }}
+      # compiles the C# helper with the csc.exe that ships with Windows, then builds the installer and
+      # uploads it with its blockmap and latest.yml (what the app's updater reads) to the draft
+      - name: Build and upload ${{ steps.version.outputs.tag }}
         if: steps.existing.outputs.released == 'false'
         run: npm run release:ci
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish ${{ steps.version.outputs.tag }}
+        if: steps.existing.outputs.released == 'false'
+        shell: bash
+        run: gh release edit "${{ steps.version.outputs.tag }}" --draft=false --latest
